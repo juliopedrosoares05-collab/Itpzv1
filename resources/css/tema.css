@@ -1,0 +1,198 @@
+/*
+ * Tema visual ITPZ (Instituto T?cnico Profissional da Zamb?zia)
+ * FONTE ?NICA DE VERDADE para cores. N?o usar hexadecimais nas views.
+ * Apenas tema CLARO.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Tokens do spec */
+  --azul: #1E4E8C;
+  --azul-suave: #EAF2FB;
+  --marca: #B85208;
+  --marca-hover: #9A4306;
+  --marca-texto: #FFFFFF;
+  --destaque: #F28C28;
+  --marca-suave: #FDEBD7;
+  --verde: #1B4D2A;
+
+  --fundo: #F6F4F0;
+  --superficie: rgba(255,255,255,.93);
+  --texto: #1A1A1A;
+  --texto-suave: #4B463F;
+  --borda: #D9D2C6;
+  --link: #1B6B2E;
+  --linha-alt: rgba(27,77,42,.05);
+
+  --lateral: #1B4D2A;
+  --lateral-texto: #FFFFFF;
+  --lateral-ativo-fundo: #F28C28;
+  --lateral-ativo-texto: #1A1A1A;
+
+  --tabela-cab-fundo: #1B4D2A;
+  --tabela-cab-texto: #FFFFFF;
+
+  --ok-f: #E3F4E6;
+  --ok-t: #14532D;
+  --aviso-f: #FFF3D6;
+  --aviso-t: #6B4E00;
+  --erro-f: #FBE4E2;
+  --erro-t: #9B1C13;
+
+  /* Aliases de compatibilidade (c?digo existente usa --cor-*) */
+  --cor-marca: var(--marca);
+  --cor-marca-hover: var(--marca-hover);
+  --cor-marca-suave: #FBEBDD;
+  --cor-marca-texto: var(--marca-texto);
+  --cor-apoio: var(--verde);
+
+  --cor-fundo: var(--fundo);
+  --cor-superficie: #FFFFFF;
+  --cor-superficie-alt: #FBFAF7;
+  --cor-texto: var(--texto);
+  --cor-texto-suave: var(--texto-suave);
+  --cor-borda: var(--borda);
+  --cor-borda-forte: #C9C0B0;
+
+  --cor-sucesso-fundo: var(--ok-f);
+  --cor-sucesso-texto: var(--ok-t);
+  --cor-aviso-fundo: var(--aviso-f);
+  --cor-aviso-texto: var(--aviso-t);
+  --cor-erro-fundo: var(--erro-f);
+  --cor-erro-texto: var(--erro-t);
+  --cor-info-fundo: #E8F1EC;
+  --cor-info-texto: #1B4D2A;
+
+  --cor-foco: #B85208;
+}
+
+/* Base */
+html {
+  background-color: var(--fundo);
+}
+
+body {
+  background-color: var(--fundo);
+  color: var(--texto);
+  position: relative;
+}
+
+/* Marca de ?gua */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: url("/images/logo-instituto.jpg") center 55% / min(70vw, 560px) no-repeat;
+  opacity: .07;
+  filter: grayscale(100%);
+}
+
+/* Foco vis?vel (acessibilidade) */
+:where(a, button, input, select, textarea, [role="button"]):focus-visible {
+  outline: 2px solid var(--cor-foco);
+  outline-offset: 2px;
+}
+
+/* Utilit?rios de componentes (usam apenas tokens) */
+.itpz-card {
+  background-color: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgb(26 26 26 / 0.04);
+}
+
+.itpz-label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--cor-texto);
+}
+
+.itpz-input {
+  display: block;
+  width: 100%;
+  border-radius: 0.5rem;
+  border: 1px solid var(--cor-borda-forte);
+  background-color: var(--cor-superficie);
+  color: var(--cor-texto);
+  padding: 0.625rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.itpz-input::placeholder {
+  color: var(--cor-texto-suave);
+}
+
+.itpz-input:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.itpz-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.itpz-table th {
+  padding: 0.75rem 1rem;
+  text-align: left;
+  font-weight: 600;
+  color: var(--tabela-cab-texto);
+  background-color: var(--tabela-cab-fundo);
+  border-bottom: 1px solid var(--cor-borda);
+}
+
+.itpz-table td {
+  padding: 0.75rem 1rem;
+  color: var(--cor-texto);
+  border-bottom: 1px solid var(--cor-borda);
+  vertical-align: top;
+}
+
+.itpz-table tbody tr:nth-child(even) {
+  background-color: var(--linha-alt);
+}
+
+.itpz-table tbody tr:hover {
+  background-color: #F3F1EC;
+}
+
+/* Impress?o */
+@media print {
+  :root {
+    color-scheme: light;
+    --fundo: #FFFFFF;
+    --superficie: #FFFFFF;
+    --texto: #1A1A1A;
+    --texto-suave: #333333;
+    --borda: #999999;
+  }
+
+  body {
+    background: #FFFFFF !important;
+    color: #1A1A1A !important;
+  }
+
+  body::before {
+    opacity: .04 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .itpz-card {
+    box-shadow: none !important;
+  }
+
+  a {
+    color: #1A1A1A !important;
+    text-decoration: none !important;
+  }
+}

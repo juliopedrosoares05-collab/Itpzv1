@@ -1,0 +1,44 @@
+@import 'tailwindcss';
+@import './tema.css';
+
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+
+@theme {
+    --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+
+    /* Cores sem?nticas (valores reais em resources/css/tema.css) */
+    --color-marca: var(--cor-marca);
+    --color-marca-hover: var(--cor-marca-hover);
+    --color-marca-suave: var(--cor-marca-suave);
+    --color-marca-texto: var(--cor-marca-texto);
+    --color-apoio: var(--cor-apoio);
+    --color-destaque: var(--destaque);
+    --color-verde: var(--verde);
+    --color-link: var(--link);
+
+    --color-fundo: var(--cor-fundo);
+    --color-superficie: var(--cor-superficie);
+    --color-superficie-alt: var(--cor-superficie-alt);
+    --color-texto: var(--cor-texto);
+    --color-texto-suave: var(--cor-texto-suave);
+    --color-borda: var(--cor-borda);
+    --color-borda-forte: var(--cor-borda-forte);
+
+    --color-sucesso: var(--cor-sucesso-texto);
+    --color-sucesso-fundo: var(--cor-sucesso-fundo);
+    --color-aviso: var(--cor-aviso-texto);
+    --color-aviso-fundo: var(--cor-aviso-fundo);
+    --color-erro: var(--cor-erro-texto);
+    --color-erro-fundo: var(--cor-erro-fundo);
+    --color-info: var(--cor-info-texto);
+    --color-info-fundo: var(--cor-info-fundo);
+
+    --color-foco: var(--cor-foco);
+
+    --color-lateral: var(--lateral);
+    --color-lateral-texto: var(--lateral-texto);
+    --color-lateral-ativo: var(--lateral-ativo-fundo);
+    --color-lateral-ativo-texto: var(--lateral-ativo-texto);
+}
