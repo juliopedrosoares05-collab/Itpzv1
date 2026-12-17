@@ -64,7 +64,9 @@ class TwoFactorEmailTest extends TestCase
             ->assertSee('email registado');
 
         Mail::assertSent(CodigoVerificacaoMail::class, function (CodigoVerificacaoMail $mail) use ($user): bool {
-            return $mail->hasTo($user->email) && (bool) preg_match('/^\d{6}$/', $mail->codigo);
+            return $mail->hasTo($user->email)
+                && $mail->hasFrom(config('brevo.from.address'), config('brevo.from.name'))
+                && (bool) preg_match('/^\d{6}$/', $mail->codigo);
         });
 
         $registo = CodigoDoisFactor::query()->firstOrFail();
@@ -188,5 +190,56 @@ class TwoFactorEmailTest extends TestCase
                 return $mail->hasTo($user->email);
             });
         }
+    }
+
+    public function test_falha_no_brevo_usa_sms_por_contingencia(): void
+    {
+        $sms = \Mockery::mock(\App\Acessos\Sms\SmsProvider::class);
+        $sms->shouldReceive('enviar')
+            ->once()
+            ->with('+258840000000', \Mockery::on(fn (string $mensagem): bool => str_contains($mensagem, 'Código de confirmação')));
+        $this->app->instance(\App\Acessos\Sms\SmsProvider::class, $sms);
+
+        Mail::shouldReceive('mailer')
+            ->once()
+            ->with(config('brevo.mailer'))
+            ->andThrow(new \RuntimeException('Brevo indisponível.'));
+
+        $user = $this->tesouraria();
+
+        $resposta = $this->post('/autenticar', [
+            'utilizador' => $user->utilizador,
+            'password' => 'SenhaTesouraria@123',
+        ]);
+
+        $resposta->assertRedirect(route('two-factor.show'));
+        $resposta->assertSessionHas('status', 'Foi enviado um código de confirmação para o seu contacto.');
+        $this->assertGuest();
+
+        $this->assertStringContainsString('***00', (string) CodigoDoisFactor::query()->firstOrFail()->destino);
+    }
+
+    public function test_falha_no_brevo_sem_contacto_mostra_erro_e_nao_cria_codigo(): void
+    {
+        Mail::shouldReceive('mailer')
+            ->once()
+            ->with(config('brevo.mailer'))
+            ->andThrow(new \RuntimeException('Brevo indisponível.'));
+
+        $user = $this->tesouraria();
+        $user->forceFill(['telefone' => null])->save();
+
+        $resposta = $this->post('/autenticar', [
+            'utilizador' => $user->utilizador,
+            'password' => 'SenhaTesouraria@123',
+        ]);
+
+        $resposta->assertSessionHasErrors('utilizador');
+        $this->assertSame(
+            'Não foi possível enviar o código de confirmação. Contacte a secretaria.',
+            session('errors')->first('utilizador')
+        );
+        $this->assertGuest();
+        $this->assertDatabaseCount('codigos_dois_factores', 0);
     }
 }

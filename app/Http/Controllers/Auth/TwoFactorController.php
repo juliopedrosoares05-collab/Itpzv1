@@ -25,9 +25,11 @@ class TwoFactorController extends Controller
 
         [$user, $codigo] = $pendente;
 
+        $destino = $codigo->destino ?? $sender->descricaoDestino($user);
+
         return view('auth.two-factor', [
-            'destino' => $codigo->destino ?? $sender->descricaoDestino($user),
-            'canal' => $sender->descricaoCanal($user),
+            'destino' => $destino,
+            'canal' => $sender->descricaoCanal($destino),
             'expiraEm' => $codigo->expira_em,
         ]);
     }
@@ -102,7 +104,14 @@ class TwoFactorController extends Controller
 
         $novoCodigo = (string) random_int(100000, 999999);
         $minutos = (int) config('acessos.dois_factores_validade', 5);
-        $destino = $sender->enviar($user, $novoCodigo, true);
+
+        try {
+            $destino = $sender->enviar($user, $novoCodigo, true);
+        } catch (\RuntimeException $e) {
+            RegistoAcesso::registar($user, '2fa_falha', $request->ip(), $request->userAgent());
+
+            return back()->withErrors(['codigo' => $e->getMessage()]);
+        }
 
         $codigo->forceFill([
             'codigo_hash' => Hash::make($novoCodigo),

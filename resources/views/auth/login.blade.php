@@ -37,7 +37,7 @@
                         @csrf
 
                         <div class="login-field">
-                            <label for="utilizador" class="sr-only">Usuário</label>
+                            <label for="utilizador" class="login-label">Utilizador</label>
                             <div class="login-input-wrap">
                                 <svg class="login-input-icon" width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" focusable="false">
                                     <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd" />
@@ -48,21 +48,21 @@
                                     type="text"
                                     class="login-input"
                                     value="{{ old('utilizador') }}"
-                                    placeholder="Usuário"
+                                    placeholder="Número de estudante ou de funcionário"
                                     autocomplete="username"
                                     autocapitalize="none"
                                     spellcheck="false"
                                     required
                                     autofocus
-                                    aria-label="Usuário"
+                                    aria-label="Utilizador"
                                     title="Número de estudante ou de funcionário (com ou sem pontos)"
                                 >
                             </div>
-                            <p class="login-help">Para contas já confirmadas: número de estudante ou de funcionário (com ou sem pontos).</p>
+                            <p class="login-help">Use o número de estudante ou de funcionário (com ou sem pontos).</p>
                         </div>
 
                         <div class="login-field">
-                            <label for="password" class="sr-only">Senha</label>
+                            <label for="password" class="login-label">Senha</label>
                             <div class="login-input-wrap">
                                 <svg class="login-input-icon" width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" focusable="false">
                                     <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd" />
@@ -72,7 +72,7 @@
                                     name="password"
                                     type="password"
                                     class="login-input"
-                                    placeholder="Senha"
+                                    placeholder="Introduza a sua senha"
                                     autocomplete="current-password"
                                     required
                                     aria-label="Senha"
@@ -88,15 +88,6 @@
                             </div>
                         </div>
                     </form>
-
-                    <div style="margin-top:18px; padding:14px 14px 12px; border:1px solid var(--borda); border-radius:10px; background:var(--superficie-alt);">
-                        <p style="margin:0 0 10px; font-size:13px; font-weight:700; color:var(--texto);">É candidato novo?</p>
-                        <p style="margin:0 0 12px; font-size:13px; color:var(--texto-suave); line-height:1.5;">Faça o pré-registo ou acompanhe o seu pedido. O acesso do candidato usa o utilizador e a palavra-passe criados no pré-registo (não serve para este login).</p>
-                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                            <a href="{{ route('novo-estudante') }}" class="login-link login-link-primary" style="text-decoration:none;">Fazer pré-registo</a>
-                            <a href="{{ route('pre-registo.consulta') }}" class="login-link login-link-secondary" style="text-decoration:none;">Acompanhar o meu pedido</a>
-                        </div>
-                    </div>
 
                     <hr class="login-divider">
 

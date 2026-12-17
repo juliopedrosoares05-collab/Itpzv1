@@ -55,7 +55,16 @@ class LoginController extends Controller
         if ($user->requerDoisFactores()) {
             $codigo = (string) random_int(100000, 999999);
             $minutos = (int) config('acessos.dois_factores_validade', 5);
-            $destino = $sender->enviar($user, $codigo);
+
+            try {
+                $destino = $sender->enviar($user, $codigo);
+            } catch (\RuntimeException $e) {
+                RegistoAcesso::registar($user, '2fa_falha', $request->ip(), $request->userAgent());
+
+                return back()
+                    ->withInput($request->only('utilizador'))
+                    ->withErrors(['utilizador' => $e->getMessage()]);
+            }
 
             CodigoDoisFactor::query()
                 ->where('utilizador_id', $user->id)
@@ -76,7 +85,7 @@ class LoginController extends Controller
 
             RegistoAcesso::registar($user, '2fa_enviado', $request->ip(), $request->userAgent());
 
-            $canal = $sender->usaEmail($user) ? 'email' : 'contacto';
+            $canal = $sender->canalUtilizado();
 
             return redirect()->route('two-factor.show')
                 ->with('status', "Foi enviado um código de confirmação para o seu {$canal}.");

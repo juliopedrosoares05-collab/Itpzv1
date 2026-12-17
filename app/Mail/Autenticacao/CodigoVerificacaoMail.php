@@ -4,6 +4,7 @@ namespace App\Mail\Autenticacao;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
@@ -23,6 +24,10 @@ class CodigoVerificacaoMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
+            from: new Address(
+                (string) config('brevo.from.address'),
+                (string) config('brevo.from.name'),
+            ),
             subject: $this->reenviando
                 ? 'ITPZ - Novo código de confirmação'
                 : 'ITPZ - Código de confirmação de acesso',

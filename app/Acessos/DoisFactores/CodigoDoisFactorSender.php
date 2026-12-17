@@ -5,17 +5,22 @@ namespace App\Acessos\DoisFactores;
 use App\Acessos\Sms\SmsProvider;
 use App\Mail\Autenticacao\CodigoVerificacaoMail;
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 /**
  * Envio do código de verificação do segundo factor.
  *
- * Na primeira fase o canal preferencial é o email; se não houver email
- * registado, usa-se o SMS como contingência.
+ * O canal preferencial é o email, enviado pelo SMTP relay do Brevo.
+ * Se não houver email ou o envio falhar, usa-se o SMS como contingência.
  */
 class CodigoDoisFactorSender
 {
     private const CANAL_EMAIL = 'email';
+
+    private const CANAL_CONTACTO = 'contacto';
+
+    private string $canalUtilizado = self::CANAL_CONTACTO;
 
     public function __construct(private readonly SmsProvider $sms)
     {
@@ -27,9 +32,18 @@ class CodigoDoisFactorSender
             && filled($user->email);
     }
 
-    public function descricaoCanal(User $user): string
+    public function descricaoCanal(?string $destino = null): string
     {
-        return $this->usaEmail($user) ? 'email' : 'contacto';
+        if ($destino !== null) {
+            return str_contains($destino, '@') ? self::CANAL_EMAIL : self::CANAL_CONTACTO;
+        }
+
+        return $this->canalUtilizado;
+    }
+
+    public function canalUtilizado(): string
+    {
+        return $this->canalUtilizado;
     }
 
     /**
@@ -40,9 +54,20 @@ class CodigoDoisFactorSender
         $minutos = (int) config('acessos.dois_factores_validade', 5);
 
         if ($this->usaEmail($user)) {
-            Mail::to($user->email)->send(new CodigoVerificacaoMail($codigo, $minutos, $reenviando));
+            try {
+                Mail::mailer((string) config('brevo.mailer', 'brevo'))
+                    ->to($user->email)
+                    ->send(new CodigoVerificacaoMail($codigo, $minutos, $reenviando));
 
-            return $this->mascararEmail((string) $user->email);
+                $this->canalUtilizado = self::CANAL_EMAIL;
+
+                return $this->mascararEmail((string) $user->email);
+            } catch (\Throwable $e) {
+                Log::warning('Falha ao enviar código 2FA pelo SMTP do Brevo.', [
+                    'utilizador_id' => $user->id,
+                    'erro' => $e->getMessage(),
+                ]);
+            }
         }
 
         if (filled($user->telefone)) {
@@ -51,10 +76,12 @@ class CodigoDoisFactorSender
                 "Código de confirmação (".config('instituto.sigla', 'ITPZ')."): {$codigo}. Válido por {$minutos} minutos."
             );
 
+            $this->canalUtilizado = self::CANAL_CONTACTO;
+
             return $this->mascararContacto((string) $user->telefone);
         }
 
-        return 'contacto registado';
+        throw new \RuntimeException('Não foi possível enviar o código de confirmação. Contacte a secretaria.');
     }
 
     public function descricaoDestino(User $user): string

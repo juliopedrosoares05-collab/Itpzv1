@@ -20,7 +20,7 @@ class LoginTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Autenticar');
-        $response->assertSee('Usuário');
+        $response->assertSee('Utilizador');
         $response->assertSee('Senha');
     }
 
@@ -137,6 +137,7 @@ class LoginTest extends TestCase
 
     public function test_login_de_secretaria_exige_dois_factores(): void
     {
+        config(['acessos.dois_factores_activo' => true]);
         Mail::fake();
 
         $user = User::factory()->create([
