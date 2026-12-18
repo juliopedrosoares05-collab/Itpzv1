@@ -59,13 +59,42 @@ class CobrancaPortalTest extends TestCase
         return compact('ano', 'curso', 'nivel', 'user', 'estudante', 'matricula');
     }
 
-    public function test_aluno_pode_ver_as_suas_matriculas_e_cobrancas(): void
+    public function test_aluno_pode_ver_as_suas_notas_e_cobrancas(): void
     {
         $b = $this->criarEstudanteComConta();
 
-        $this->actingAs($b['user'])->get(route('portal.minhas-matriculas'))->assertOk()->assertSee('MAT-2026-000001');
         $this->actingAs($b['user'])->get(route('portal.minhas-notas'))->assertOk();
         $this->actingAs($b['user'])->get(route('portal.minhas-cobrancas'))->assertOk();
+    }
+
+    public function test_pagina_mensalidades_mostra_botao_de_gerar_todos_os_meses_mesmo_sem_tipos(): void
+    {
+        $b = $this->criarEstudanteComConta();
+
+        $this->actingAs($b['user'])->get(route('portal.mensalidades'))
+            ->assertOk()
+            ->assertSee('Gerar mensalidades do ano')
+            ->assertSee('Não existe um tipo de mensalidade configurado');
+    }
+
+    public function test_pagina_mensalidades_mostra_formulario_de_gerar_todos_os_meses_com_tipo_configurado(): void
+    {
+        $b = $this->criarEstudanteComConta();
+
+        $tipo = TipoEmolumento::query()->create([
+            'codigo' => 'MENSALIDADE',
+            'nome' => 'Mensalidade',
+            'permite_auto_servico_aluno' => true,
+            'activo' => true,
+        ]);
+
+        $resposta = $this->actingAs($b['user'])->get(route('portal.mensalidades'))
+            ->assertOk()
+            ->assertSee('Gerar mensalidades do ano')
+            ->assertSee(route('portal.mensalidades.gerar-ano'))
+            ->assertSee($tipo->nome);
+
+        $this->assertStringNotContainsString('Não existe um tipo de mensalidade configurado', $resposta->getContent());
     }
 
     public function test_aluno_pode_gerar_referencia_para_emolumento_de_auto_servico(): void
@@ -89,9 +118,10 @@ class CobrancaPortalTest extends TestCase
         $resp = $this->actingAs($b['user'])->post(route('portal.minhas-cobrancas.gerar'), [
             'tipo_emolumento_id' => $tipo->id,
             'matricula_id' => $b['matricula']->id,
+            'periodo_referencia' => '2026-03',
         ]);
 
-        $resp->assertRedirect(route('portal.minhas-cobrancas'));
+        $resp->assertRedirect(route('portal.mensalidades'));
         $cobranca = Cobranca::query()->first();
         $this->assertNotNull($cobranca);
         $this->assertSame($b['estudante']->id, $cobranca->estudante_id);
@@ -118,6 +148,7 @@ class CobrancaPortalTest extends TestCase
 
         $this->actingAs($b['user'])->post(route('portal.minhas-cobrancas.gerar'), [
             'tipo_emolumento_id' => $tipo->id,
+            'periodo_referencia' => '2026-03',
         ])->assertNotFound();
 
         $this->assertSame(0, Cobranca::query()->count());

@@ -6,6 +6,7 @@ use App\Mail\Estudantes\ConfirmacaoPreRegistoMail;
 use App\Models\Centro;
 use App\Models\Curso;
 use App\Models\Estudante;
+use App\Models\JanelaInscricao;
 use App\Models\PreRegistoEstudante;
 use App\Models\Regime;
 use App\Models\User;
@@ -25,15 +26,45 @@ class EstudanteModuloTest extends TestCase
         foreach ([User::PERFIL_ADMINISTRADOR, User::PERFIL_DIRECAO, User::PERFIL_SECRETARIA, User::PERFIL_TESOURARIA, User::PERFIL_PROFESSOR, User::PERFIL_ALUNO] as $perfil) {
             Role::query()->firstOrCreate(['name' => $perfil, 'guard_name' => 'web']);
         }
-        Curso::query()->create(['codigo' => 'TMG', 'nome' => 'Técnico de Medicina Geral', 'prefixo_matricula' => '01', 'activo' => true]);
+        Curso::query()->create(['codigo' => 'TMG', 'nome' => 'TÃ©cnico de Medicina Geral', 'prefixo_matricula' => '01', 'activo' => true]);
         Curso::query()->create(['codigo' => 'EG', 'nome' => 'Enfermagem Geral', 'prefixo_matricula' => '02', 'activo' => true]);
-        Curso::query()->create(['codigo' => 'ESMI', 'nome' => 'Saúde Materno Infantil', 'prefixo_matricula' => '03', 'activo' => true]);
+        Curso::query()->create(['codigo' => 'ESMI', 'nome' => 'SaÃºde Materno Infantil', 'prefixo_matricula' => '03', 'activo' => true]);
         Regime::query()->create(['nome' => 'Regular', 'activo' => true]);
         Centro::query()->create(['nome' => 'Mocuba', 'activo' => true]);
     }
 
+    private function abrirJanelaInscricao(): JanelaInscricao
+    {
+        return JanelaInscricao::query()->create([
+            'nome' => 'Ingresso de teste',
+            'ano' => 2026,
+            'semestre' => 1,
+            'inicio_em' => now()->subDay(),
+            'fim_em' => now()->addDays(30),
+            'activo' => true,
+        ]);
+    }
+
+    private function aprovarDocumentosPreRegisto(PreRegistoEstudante $preRegisto, User $validador): void
+    {
+        foreach (array_keys(\App\Models\DocumentoInscricao::tiposObrigatorios()) as $tipo) {
+            \App\Models\DocumentoInscricao::query()->create([
+                'pre_registo_estudante_id' => $preRegisto->id,
+                'tipo' => $tipo,
+                'nome_original' => $tipo . '.pdf',
+                'caminho' => 'pre-registos/' . $preRegisto->id . '/' . $tipo . '.pdf',
+                'mime_type' => 'application/pdf',
+                'tamanho_bytes' => 1234,
+                'estado' => \App\Models\DocumentoInscricao::ESTADO_APROVADO,
+                'validado_por' => $validador->id,
+                'validado_em' => now(),
+            ]);
+        }
+    }
+
     public function test_registo_publico_cria_apenas_pre_registo_com_utilizador_e_protocolo_sem_conta_nem_numero(): void
     {
+        $this->abrirJanelaInscricao();
         $curso = Curso::where('codigo', 'TMG')->first();
 
         $response = $this->post(route('novo-estudante.store'), [
@@ -73,6 +104,7 @@ class EstudanteModuloTest extends TestCase
 
     public function test_registo_publico_ignora_honeypot_e_nao_grava(): void
     {
+        $this->abrirJanelaInscricao();
         $curso = Curso::where('codigo', 'TMG')->first();
 
         $response = $this->post(route('novo-estudante.store'), [
@@ -91,6 +123,7 @@ class EstudanteModuloTest extends TestCase
 
     public function test_registo_publico_valida_campos_obrigatorios(): void
     {
+        $this->abrirJanelaInscricao();
         $response = $this->from(route('novo-estudante'))->post(route('novo-estudante.store'), []);
 
         $response->assertRedirect(route('novo-estudante'));
@@ -100,6 +133,7 @@ class EstudanteModuloTest extends TestCase
 
     public function test_utilizador_consulta_deve_ser_unico(): void
     {
+        $this->abrirJanelaInscricao();
         $curso = Curso::where('codigo', 'TMG')->first();
         PreRegistoEstudante::query()->create([
             'codigo_protocolo' => 'PRE-2026-000001',
@@ -188,7 +222,7 @@ class EstudanteModuloTest extends TestCase
         ]);
 
         $response->assertOk();
-        $response->assertSee('Este pré-registo já não está disponível para consulta.');
+        $response->assertSee('Este prÃ©-registo jÃ¡ nÃ£o estÃ¡ disponÃ­vel para consulta.');
         $response->assertDontSee('Pessoa Confirmada');
     }
 
@@ -293,6 +327,8 @@ class EstudanteModuloTest extends TestCase
             'estado' => PreRegistoEstudante::ESTADO_INSCRITO_POR_CADASTRAR,
         ]);
 
+        $this->aprovarDocumentosPreRegisto($pre, $secretaria);
+
         $response = $this->actingAs($secretaria)->post(route('pre-registos.confirmar', $pre), [
             'ano_ingresso' => 2026,
         ]);
@@ -316,19 +352,14 @@ class EstudanteModuloTest extends TestCase
         $user = User::query()->find($estudante->utilizador_id);
         $this->assertNotNull($user);
         $this->assertSame('01.0001.2026', $user->utilizador);
+        $this->assertFalse($user->activo); // conta s? activa ap?s pagamento da matr?cula
         $this->assertTrue($user->deve_alterar_senha);
         $this->assertTrue($user->hasRole(User::PERFIL_ALUNO));
 
-        Mail::assertSent(ConfirmacaoPreRegistoMail::class, function ($mail) use ($pre) {
-            return $mail->hasTo('cand1@example.com')
-                && $mail->senhaTemporaria !== null
-                && $mail->reenviando === false
-                && $mail->preRegisto->id === $pre->id;
-        });
+        Mail::assertNothingSent();
+        $this->assertNull($pre->fresh()->email_confirmacao_enviado_em);
 
-        $this->assertNotNull($pre->fresh()->email_confirmacao_enviado_em);
-
-        // estado confirmado bloqueia acesso do candidato (coberto também por teste dedicado)
+        // estado confirmado bloqueia acesso do candidato (coberto tambÃ©m por teste dedicado)
         $this->assertFalse($pre->fresh()->podeConsultar());
     }
 
@@ -346,6 +377,8 @@ class EstudanteModuloTest extends TestCase
             'senha_consulta_hash' => Hash::make('SenhaTemp123'),
             'estado' => PreRegistoEstudante::ESTADO_INSCRITO_POR_CADASTRAR,
         ]);
+
+        $this->aprovarDocumentosPreRegisto($pre, $secretaria);
 
         $this->actingAs($secretaria)->post(route('pre-registos.confirmar', $pre), ['ano_ingresso' => 2026])->assertRedirect();
         $this->actingAs($secretaria)->post(route('pre-registos.confirmar', $pre), ['ano_ingresso' => 2026])->assertRedirect();
@@ -420,6 +453,8 @@ class EstudanteModuloTest extends TestCase
             'estado' => PreRegistoEstudante::ESTADO_INSCRITO_POR_CADASTRAR,
         ]);
 
+        $this->aprovarDocumentosPreRegisto($pre, $secretaria);
+
         $response = $this->actingAs($secretaria)->post(route('pre-registos.confirmar', $pre), [
             'ano_ingresso' => 2026,
         ]);
@@ -447,6 +482,8 @@ class EstudanteModuloTest extends TestCase
             'estado' => PreRegistoEstudante::ESTADO_INSCRITO_POR_CADASTRAR,
         ]);
 
+        $this->aprovarDocumentosPreRegisto($pre, $secretaria);
+
         $this->actingAs($secretaria)->post(route('pre-registos.confirmar', $pre), ['ano_ingresso' => 2026])->assertRedirect();
         $pre->refresh();
 
@@ -458,6 +495,201 @@ class EstudanteModuloTest extends TestCase
             return $mail->hasTo('reenviar@example.com')
                 && $mail->senhaTemporaria === null
                 && $mail->reenviando === true;
+        });
+    }
+
+    public function test_pagina_publica_mostra_inscricoes_encerradas_quando_nao_ha_janela_aberta(): void
+    {
+        $this->get(route('novo-estudante'))
+            ->assertOk()
+            ->assertSee('encerradas')
+            ->assertDontSee('name="nome_completo"', false);
+    }
+
+    public function test_pagina_publica_mostra_formulario_quando_ha_janela_aberta(): void
+    {
+        $this->abrirJanelaInscricao();
+
+        $this->get(route('novo-estudante'))
+            ->assertOk()
+            ->assertSee('name="nome_completo"', false)
+            ->assertDontSee('encerradas');
+    }
+
+    public function test_submissao_publica_e_bloqueada_quando_inscricoes_estao_fechadas(): void
+    {
+        $curso = Curso::where('codigo', 'TMG')->first();
+
+        $response = $this->from(route('novo-estudante'))->post(route('novo-estudante.store'), [
+            'nome_completo' => 'Ana Maria Teste',
+            'curso_id' => $curso->id,
+            'utilizador_consulta' => 'ana.maria',
+            'senha' => 'SenhaTemp123',
+            'senha_confirmation' => 'SenhaTemp123',
+        ]);
+
+        $response->assertRedirect(route('novo-estudante'));
+        $response->assertSessionHasErrors(['inscricao']);
+        $this->assertDatabaseCount('pre_registos_estudantes', 0);
+    }
+
+    public function test_secretaria_gere_janelas_de_inscricao(): void
+    {
+        $secretaria = User::factory()->create(['utilizador' => 'sec.janela', 'activo' => true]);
+        $secretaria->syncRoles([User::PERFIL_SECRETARIA]);
+
+        $this->actingAs($secretaria)
+            ->post(route('janelas-inscricao.store'), [
+                'nome' => '1.Âº ingresso 2026',
+                'ano' => 2026,
+                'semestre' => 1,
+                'inicio_em' => now()->subDay()->format('Y-m-d\TH:i'),
+                'fim_em' => now()->addMonth()->format('Y-m-d\TH:i'),
+                'activo' => '1',
+            ])
+            ->assertRedirect(route('janelas-inscricao.index'));
+
+        $this->assertDatabaseHas('janelas_inscricao', [
+            'nome' => '1.Âº ingresso 2026',
+            'ano' => 2026,
+            'semestre' => 1,
+            'activo' => true,
+        ]);
+
+        $this->actingAs($secretaria)
+            ->get(route('janelas-inscricao.index'))
+            ->assertOk()
+            ->assertSee('1.Âº ingresso 2026');
+    }
+
+    public function test_professor_nao_acede_a_gestao_de_janelas_de_inscricao(): void
+    {
+        $professor = User::factory()->create(['utilizador' => 'prof.janela', 'activo' => true]);
+        $professor->syncRoles([User::PERFIL_PROFESSOR]);
+
+        $this->actingAs($professor)
+            ->get(route('janelas-inscricao.index'))
+            ->assertForbidden();
+    }
+    public function test_confirmacao_bloqueia_quando_documentos_nao_estao_aprovados(): void
+    {
+        $secretaria = User::factory()->create(['deve_alterar_senha' => false, 'activo' => true]);
+        $secretaria->syncRoles([User::PERFIL_SECRETARIA]);
+        $curso = Curso::where('codigo', 'TMG')->first();
+
+        $pre = PreRegistoEstudante::query()->create([
+            'codigo_protocolo' => 'PRE-2026-555555',
+            'utilizador_consulta' => 'semdocs',
+            'nome_completo' => 'Sem Docs',
+            'curso_id' => $curso->id,
+            'senha_consulta_hash' => Hash::make('SenhaTemp123'),
+            'estado' => PreRegistoEstudante::ESTADO_INSCRITO_POR_CADASTRAR,
+        ]);
+
+        $response = $this->actingAs($secretaria)->post(route('pre-registos.confirmar', $pre), [
+            'ano_ingresso' => 2026,
+        ]);
+
+        $response->assertRedirect(route('pre-registos.show', $pre));
+        $response->assertSessionHas('erro');
+        $this->assertSame(PreRegistoEstudante::ESTADO_INSCRITO_POR_CADASTRAR, $pre->fresh()->estado);
+        $this->assertDatabaseCount('estudantes', 0);
+    }
+
+    public function test_secretaria_valida_documento_de_pre_registo(): void
+    {
+        $secretaria = User::factory()->create(['deve_alterar_senha' => false, 'activo' => true]);
+        $secretaria->syncRoles([User::PERFIL_SECRETARIA]);
+        $curso = Curso::where('codigo', 'TMG')->first();
+
+        $pre = PreRegistoEstudante::query()->create([
+            'codigo_protocolo' => 'PRE-2026-666666',
+            'utilizador_consulta' => 'docval',
+            'nome_completo' => 'Doc Val',
+            'curso_id' => $curso->id,
+            'senha_consulta_hash' => Hash::make('SenhaTemp123'),
+            'estado' => PreRegistoEstudante::ESTADO_INSCRITO_POR_CADASTRAR,
+        ]);
+
+        $doc = \App\Models\DocumentoInscricao::query()->create([
+            'pre_registo_estudante_id' => $pre->id,
+            'tipo' => 'bilhete_identidade',
+            'nome_original' => 'bi.pdf',
+            'caminho' => 'pre-registos/'.$pre->id.'/bi.pdf',
+            'mime_type' => 'application/pdf',
+            'tamanho_bytes' => 100,
+            'estado' => \App\Models\DocumentoInscricao::ESTADO_PENDENTE,
+        ]);
+
+        $response = $this->actingAs($secretaria)->patch(route('pre-registos.documentos.validar', [$pre, $doc]), [
+            'estado' => 'aprovado',
+            'observacao' => 'Documento legível.',
+        ]);
+
+        $response->assertRedirect(route('pre-registos.show', $pre));
+        $doc->refresh();
+        $this->assertSame('aprovado', $doc->estado);
+        $this->assertSame('Documento legível.', $doc->observacao);
+        $this->assertSame($secretaria->id, $doc->validado_por);
+        $this->assertNotNull($doc->validado_em);
+    }
+
+    public function test_confirmacao_pagamento_matricula_activa_conta_do_estudante(): void
+    {
+        Mail::fake();
+        $tesouraria = User::factory()->create(['deve_alterar_senha' => false, 'activo' => true]);
+        $tesouraria->syncRoles([User::PERFIL_TESOURARIA]);
+        $secretaria = User::factory()->create(['deve_alterar_senha' => false, 'activo' => true]);
+        $secretaria->syncRoles([User::PERFIL_SECRETARIA]);
+        $curso = Curso::where('codigo', 'TMG')->first();
+
+        $pre = PreRegistoEstudante::query()->create([
+            'codigo_protocolo' => 'PRE-2026-777777',
+            'utilizador_consulta' => 'pagar',
+            'nome_completo' => 'Vai Pagar Matricula',
+            'email' => 'pagar@example.com',
+            'curso_id' => $curso->id,
+            'senha_consulta_hash' => Hash::make('SenhaTemp123'),
+            'estado' => PreRegistoEstudante::ESTADO_INSCRITO_POR_CADASTRAR,
+        ]);
+
+        $this->aprovarDocumentosPreRegisto($pre, $secretaria);
+        $this->actingAs($secretaria)->post(route('pre-registos.confirmar', $pre), ['ano_ingresso' => 2026])->assertRedirect();
+
+        $pre->refresh();
+        $estudante = Estudante::query()->findOrFail($pre->estudante_id);
+        $user = User::query()->findOrFail($estudante->utilizador_id);
+        $this->assertFalse($user->activo);
+
+        $tipoMatricula = \App\Models\TipoEmolumento::query()->create([
+            'codigo' => 'MATRICULA',
+            'nome' => 'Matr?cula',
+            'activo' => true,
+        ]);
+
+        $cobranca = \App\Models\Cobranca::query()->create([
+            'estudante_id' => $estudante->id,
+            'tipo_emolumento_id' => $tipoMatricula->id,
+            'referencia' => 'REF-TEST-0001',
+            'descricao' => 'Taxa de matr?cula',
+            'valor_centavos' => 500000,
+            'estado' => \App\Models\Cobranca::ESTADO_PENDENTE,
+            'registado_por' => $tesouraria->id,
+        ]);
+
+        $response = $this->actingAs($tesouraria)->patch(route('financeiro.cobrancas.confirmar', $cobranca), [
+            'metodo_pagamento' => 'numerario',
+        ]);
+
+        $response->assertRedirect();
+        $user->refresh();
+        $this->assertTrue($user->activo);
+        $this->assertTrue($user->deve_alterar_senha);
+
+        Mail::assertSent(ConfirmacaoPreRegistoMail::class, function ($mail) use ($pre) {
+            return $mail->hasTo('pagar@example.com')
+                && $mail->senhaTemporaria !== null
+                && $mail->preRegisto->id === $pre->id;
         });
     }
 }

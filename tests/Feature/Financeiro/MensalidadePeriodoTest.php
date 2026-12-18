@@ -84,7 +84,7 @@ class MensalidadePeriodoTest extends TestCase
             'tipo_emolumento_id' => $b['tipo']->id,
             'matricula_id' => $b['matricula']->id,
             'periodo_referencia' => '2026-03',
-        ])->assertRedirect(route('portal.minhas-cobrancas'));
+        ])->assertRedirect(route('portal.mensalidades'));
 
         $cobranca = Cobranca::query()->firstOrFail();
         $this->assertSame('2026-03', $cobranca->periodo_referencia);
@@ -189,8 +189,36 @@ class MensalidadePeriodoTest extends TestCase
             'tipo_emolumento_id' => $b['tipo']->id,
             'matricula_id' => $b['matricula']->id,
             'periodo_referencia' => '2026-05',
-        ])->assertRedirect(route('portal.minhas-cobrancas'));
+        ])->assertRedirect(route('portal.mensalidades'));
 
         $this->assertSame(2, Cobranca::query()->count());
+    }
+
+    public function test_aluno_gera_todas_as_mensalidades_do_ano_e_nao_duplica(): void
+    {
+        $b = $this->criarBase();
+
+        $payload = [
+            'tipo_emolumento_id' => $b['tipo']->id,
+            'ano_referencia' => 2026,
+        ];
+
+        $this->actingAs($b['userAluno'])->post(route('portal.mensalidades.gerar-ano'), $payload)
+            ->assertRedirect(route('portal.mensalidades'))
+            ->assertSessionHas('status');
+
+        $this->assertSame(12, Cobranca::query()->count());
+        $this->assertSame(
+            ['2026-01', '2026-12'],
+            [
+                Cobranca::query()->orderBy('periodo_referencia')->first()->periodo_referencia,
+                Cobranca::query()->orderByDesc('periodo_referencia')->first()->periodo_referencia,
+            ]
+        );
+
+        $this->actingAs($b['userAluno'])->post(route('portal.mensalidades.gerar-ano'), $payload)
+            ->assertRedirect(route('portal.mensalidades'));
+
+        $this->assertSame(12, Cobranca::query()->count());
     }
 }

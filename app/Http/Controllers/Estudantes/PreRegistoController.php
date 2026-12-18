@@ -6,6 +6,7 @@ use App\Estudantes\NumeroEstudanteGerador;
 use App\Http\Controllers\Controller;
 use App\Mail\Estudantes\ConfirmacaoPreRegistoMail;
 use App\Models\Curso;
+use App\Models\DocumentoInscricao;
 use App\Models\Estudante;
 use App\Models\PreRegistoEstudante;
 use App\Models\User;
@@ -15,7 +16,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PreRegistoController extends Controller
 {
@@ -52,11 +55,12 @@ class PreRegistoController extends Controller
 
     public function show(PreRegistoEstudante $preRegisto): View
     {
-        $preRegisto->load(['curso', 'estudante.utilizador', 'confirmadoPor']);
+        $preRegisto->load(['curso', 'estudante.utilizador', 'confirmadoPor', 'documentos.validador']);
 
         return view('estudantes.pre-registos.show', [
             'preRegisto' => $preRegisto,
             'anoIngressoPadrao' => (int) now()->format('Y'),
+            'checklistDocumentos' => $preRegisto->checklistDocumentos(),
         ]);
     }
 
@@ -66,18 +70,23 @@ class PreRegistoController extends Controller
             'ano_ingresso' => ['required', 'integer', 'min:2000', 'max:2100'],
         ], [
             'ano_ingresso.required' => 'Indique o ano de ingresso.',
-            'ano_ingresso.integer' => 'O ano de ingresso deve ser um número.',
+            'ano_ingresso.integer' => 'O ano de ingresso deve ser um n?mero.',
         ]);
 
         if ($preRegisto->estado !== PreRegistoEstudante::ESTADO_INSCRITO_POR_CADASTRAR) {
             return redirect()
                 ->route('pre-registos.show', $preRegisto)
-                ->with('erro', 'Este pré-registo já foi confirmado ou não está disponível para confirmação.');
+                ->with('erro', 'Este pr?-registo j? foi confirmado ou n?o est? dispon?vel para confirma??o.');
         }
 
-        $senhaTemporaria = $this->gerarSenhaTemporaria();
+        $preRegisto->loadMissing('documentos');
+        if (! $preRegisto->documentosTodosAprovados()) {
+            return redirect()
+                ->route('pre-registos.show', $preRegisto)
+                ->with('erro', 'N?o ? poss?vel confirmar: valide (aprove) todos os documentos obrigat?rios antes da confirma??o.');
+        }
 
-        $resultado = DB::transaction(function () use ($preRegisto, $dados, $gerador, $request, $senhaTemporaria) {
+        $resultado = DB::transaction(function () use ($preRegisto, $dados, $gerador, $request) {
             $preRegistoBloqueado = PreRegistoEstudante::query()
                 ->whereKey($preRegisto->id)
                 ->lockForUpdate()
@@ -90,14 +99,15 @@ class PreRegistoController extends Controller
             $anoIngresso = (int) $dados['ano_ingresso'];
             $numero = $gerador->gerar((int) $preRegistoBloqueado->curso_id, $anoIngresso);
 
+            // Conta criada inactiva: o acesso s? ? libertado ap?s confirma??o do pagamento da matr?cula (Tesouraria).
             $user = User::query()->create([
                 'nome' => $preRegistoBloqueado->nome_completo,
                 'utilizador' => $numero,
                 'email' => $preRegistoBloqueado->email,
                 'telefone' => $preRegistoBloqueado->telefone ? '+258' . preg_replace('/\D+/', '', $preRegistoBloqueado->telefone) : null,
-                'senha' => Hash::make($senhaTemporaria),
+                'senha' => Hash::make(bin2hex(random_bytes(16))),
                 'deve_alterar_senha' => true,
-                'activo' => true,
+                'activo' => false,
             ]);
             $user->syncRoles([User::PERFIL_ALUNO]);
 
@@ -132,45 +142,21 @@ class PreRegistoController extends Controller
                 'ja_confirmado' => false,
                 'preRegisto' => $preRegistoBloqueado,
                 'estudante' => $estudante,
-                'senha' => $senhaTemporaria,
             ];
         });
 
         if (! empty($resultado['ja_confirmado'])) {
             return redirect()
                 ->route('pre-registos.show', $preRegisto)
-                ->with('erro', 'Este pré-registo já foi confirmado.');
+                ->with('erro', 'Este pr?-registo j? foi confirmado.');
         }
 
         $estudante = $resultado['estudante'];
-        $preRegisto->refresh()->load('curso');
-
-        $notaEmail = 'Sem email do candidato (entregue as credenciais manualmente).';
-        if (! empty($preRegisto->email)) {
-            try {
-                Mail::to($preRegisto->email)->send(new ConfirmacaoPreRegistoMail(
-                    preRegisto: $preRegisto,
-                    estudante: $estudante,
-                    senhaTemporaria: $resultado['senha'],
-                    reenviando: false,
-                ));
-                $preRegisto->forceFill(['email_confirmacao_enviado_em' => now()])->save();
-                $notaEmail = "Email de confirmação enviado para {$preRegisto->email}.";
-            } catch (\Throwable $e) {
-                Log::warning('Falha ao enviar email de confirmação de pré-registo.', [
-                    'pre_registo_id' => $preRegisto->id,
-                    'email' => $preRegisto->email,
-                    'erro' => $e->getMessage(),
-                ]);
-                $notaEmail = 'Confirmação concluída, mas falhou o envio do email (entregue as credenciais manualmente).';
-            }
-        }
 
         return redirect()
             ->route('pre-registos.show', $preRegisto)
-            ->with('status', "Pré-registo confirmado com sucesso. Nº de estudante: {$estudante->numero_estudante}. Utilizador: {$estudante->numero_estudante}. Senha temporária: {$resultado['senha']} (deve ser alterada no primeiro acesso). {$notaEmail}");
+            ->with('status', "Pr?-registo confirmado. N? de estudante atribu?do: {$estudante->numero_estudante}. A conta ficar? inactiva at? a confirma??o do pagamento da matr?cula pela Tesouraria.");
     }
-
     public function reenviarEmail(PreRegistoEstudante $preRegisto): RedirectResponse
     {
         $preRegisto->load(['curso', 'estudante']);
@@ -206,6 +192,49 @@ class PreRegistoController extends Controller
             return redirect()->route('pre-registos.show', $preRegisto)
                 ->with('erro', 'Falha ao reenviar o email. Verifique a configuração de correio.');
         }
+    }
+
+    public function documentoDownload(PreRegistoEstudante $preRegisto, DocumentoInscricao $documento): StreamedResponse|RedirectResponse
+    {
+        if ($documento->pre_registo_estudante_id !== $preRegisto->id) {
+            abort(404);
+        }
+
+        if (! $documento->existeFicheiro()) {
+            return back()->with('erro', 'O ficheiro do documento não foi encontrado.');
+        }
+
+        return Storage::disk('local')->download($documento->caminho, $documento->nome_original);
+    }
+
+    public function documentoValidar(Request $request, PreRegistoEstudante $preRegisto, DocumentoInscricao $documento): RedirectResponse
+    {
+        if ($documento->pre_registo_estudante_id !== $preRegisto->id) {
+            abort(404);
+        }
+
+        $dados = $request->validate([
+            'estado' => ['required', 'in:aprovado,rejeitado,pendente'],
+            'observacao' => ['nullable', 'string', 'max:500'],
+        ], [
+            'estado.required' => 'Seleccione o estado do documento.',
+            'estado.in' => 'Estado de documento inválido.',
+        ]);
+
+        $documento->forceFill([
+            'estado' => $dados['estado'],
+            'observacao' => $dados['observacao'] ?: null,
+            'validado_por' => $request->user()->id,
+            'validado_em' => now(),
+        ])->save();
+
+        $mensagem = match ($dados['estado']) {
+            DocumentoInscricao::ESTADO_APROVADO => 'Documento aprovado.',
+            DocumentoInscricao::ESTADO_REJEITADO => 'Documento rejeitado.',
+            default => 'Documento marcado como pendente.',
+        };
+
+        return redirect()->route('pre-registos.show', $preRegisto)->with('status', $mensagem);
     }
 
     private function gerarSenhaTemporaria(): string

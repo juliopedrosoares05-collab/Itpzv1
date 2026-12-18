@@ -171,9 +171,10 @@ class PainelController extends Controller
                     ->whereHas('cobranca', fn ($q) => $q->where('estudante_id', $estudante->id))->count()],
             ],
             'links' => [
-                ['rotulo' => 'Minha matrícula', 'rota' => 'portal.minhas-matriculas', 'descricao' => 'Dados da matrícula e plano curricular.'],
-                ['rotulo' => 'Minhas notas', 'rota' => 'portal.minhas-notas', 'descricao' => 'Avaliações e classificações.'],
-                ['rotulo' => 'Minhas cobranças', 'rota' => 'portal.minhas-cobrancas', 'descricao' => 'Referências e comprovativos de pagamento.'],
+                ['rotulo' => 'Notas de Frequência', 'rota' => 'portal.minhas-notas', 'descricao' => 'Avaliações e classificações por disciplina.'],
+                ['rotulo' => 'Situação Financeira', 'rota' => 'portal.situacao-financeira', 'descricao' => 'Dívidas e mensalidades em atraso.'],
+                ['rotulo' => 'Mensalidades', 'rota' => 'portal.mensalidades', 'descricao' => 'Mensalidades geradas por mês.'],
+                ['rotulo' => 'Emolumentos', 'rota' => 'portal.emolumentos', 'descricao' => 'Certificados, declarações e outras taxas.'],
             ],
             'aviso' => null,
         ];

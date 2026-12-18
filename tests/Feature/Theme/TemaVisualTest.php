@@ -17,6 +17,23 @@ class TemaVisualTest extends TestCase
         $this->assertStringContainsString("asset('css/app-tema.css')", $layout);
     }
 
+    public function test_painel_do_estudante_usa_fundo_e_menu_verdes(): void
+    {
+        $css = File::get(public_path('css/app-tema.css'));
+
+        $this->assertStringContainsString('--verde-suave:', $css);
+        $this->assertStringContainsString('body[data-perfil="aluno"] {', $css);
+        $this->assertStringContainsString('background-color: var(--verde-suave);', $css);
+        $this->assertStringContainsString('background: var(--menu-bg);', $css);
+        $this->assertStringNotContainsString('background: #6F93B8;', $css);
+
+        $inicio = strpos($css, '/* Painel do estudante - verde suave */');
+        $fim = strpos($css, '/* Formulario estudante', $inicio);
+        $bloco = substr($css, $inicio, $fim - $inicio);
+
+        $this->assertStringNotContainsString('--azul-suave', $bloco);
+    }
+
     public function test_nenhuma_view_contem_hexadecimais_soltos(): void
     {
         $ficheiros = File::allFiles(resource_path('views'));

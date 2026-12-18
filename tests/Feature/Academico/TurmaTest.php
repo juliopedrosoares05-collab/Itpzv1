@@ -74,7 +74,7 @@ class TurmaTest extends TestCase
         ]);
 
         $response->assertRedirect(route('turmas.create'));
-        $response->assertSessionHasErrors(['nivel_academico_id']);
+        $response->assertSessionHasErrors(['nivel_academico_id' => 'O nível deve pertencer ao curso seleccionado.']);
         $this->assertDatabaseCount('turmas', 0);
     }
 

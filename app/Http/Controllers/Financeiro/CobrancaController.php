@@ -9,10 +9,16 @@ use App\Models\AnoLectivo;
 use App\Models\Cobranca;
 use App\Models\Estudante;
 use App\Models\Matricula;
+use App\Models\PreRegistoEstudante;
+use App\Mail\Estudantes\ConfirmacaoPreRegistoMail;
 use App\Models\Recibo;
 use App\Models\TabelaPreco;
 use App\Models\TipoEmolumento;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -123,10 +129,12 @@ class CobrancaController extends Controller
             'observacao' => ['nullable', 'string', 'max:500'],
         ]);
 
-        DB::transaction(function () use ($cobranca, $dados, $request, $reciboGerador) {
-            $actual = Cobranca::query()->lockForUpdate()->findOrFail($cobranca->id);
+        $activacao = null;
+
+        DB::transaction(function () use ($cobranca, $dados, $request, $reciboGerador, &$activacao) {
+            $actual = Cobranca::query()->with(['estudante.utilizador', 'tipoEmolumento'])->lockForUpdate()->findOrFail($cobranca->id);
             if ($actual->estado === Cobranca::ESTADO_CANCELADA) {
-                abort(409, 'Cobrança cancelada não pode ser confirmada.');
+                abort(409, 'Cobran?a cancelada n?o pode ser confirmada.');
             }
             if ($actual->estado !== Cobranca::ESTADO_PAGA) {
                 $actual->update([
@@ -149,11 +157,110 @@ class CobrancaController extends Controller
                     'observacao' => $actual->observacao,
                 ]);
             }
+
+            $activacao = $this->prepararActivacaoContaEstudante($actual);
         });
 
-        return back()->with('status', 'Pagamento confirmado com sucesso. Recibo emitido.');
+        $mensagem = 'Pagamento confirmado com sucesso. Recibo emitido.';
+
+        if ($activacao) {
+            $mensagem .= ' ' . $this->activarContaEstudante($activacao);
+        }
+
+        return back()->with('status', $mensagem);
     }
 
+    /**
+     * @return array{user:User,estudante:Estudante,preRegisto:PreRegistoEstudante,senha:string}|null
+     */
+    private function prepararActivacaoContaEstudante(Cobranca $cobranca): ?array
+    {
+        $tipo = $cobranca->tipoEmolumento;
+        $nomeTipo = mb_strtolower((string) ($tipo->codigo ?? '') . ' ' . (string) ($tipo->nome ?? ''));
+        if (! str_contains($nomeTipo, 'matric')) {
+            return null;
+        }
+
+        $estudante = $cobranca->estudante;
+        if (! $estudante || ! $estudante->utilizador_id) {
+            return null;
+        }
+
+        $user = User::query()->lockForUpdate()->find($estudante->utilizador_id);
+        if (! $user || $user->activo || ! $user->hasRole(User::PERFIL_ALUNO)) {
+            return null;
+        }
+
+        $preRegisto = PreRegistoEstudante::query()
+            ->where('estudante_id', $estudante->id)
+            ->where('estado', PreRegistoEstudante::ESTADO_CONFIRMADO)
+            ->first();
+
+        if (! $preRegisto) {
+            return null;
+        }
+
+        $senha = $this->gerarSenhaTemporaria();
+        $user->forceFill([
+            'senha' => Hash::make($senha),
+            'deve_alterar_senha' => true,
+            'activo' => true,
+        ])->save();
+
+        return [
+            'user' => $user,
+            'estudante' => $estudante,
+            'preRegisto' => $preRegisto,
+            'senha' => $senha,
+        ];
+    }
+
+    /**
+     * @param array{user:User,estudante:Estudante,preRegisto:PreRegistoEstudante,senha:string} $activacao
+     */
+    private function activarContaEstudante(array $activacao): string
+    {
+        $user = $activacao['user'];
+        $estudante = $activacao['estudante'];
+        $preRegisto = $activacao['preRegisto'];
+        $senha = $activacao['senha'];
+
+        $notaEmail = 'Conta do estudante activada. Sem email (entregue as credenciais manualmente).';
+        $destinatario = $user->email ?: $preRegisto->email;
+
+        if (! empty($destinatario)) {
+            try {
+                Mail::to($destinatario)->send(new ConfirmacaoPreRegistoMail(
+                    preRegisto: $preRegisto,
+                    estudante: $estudante,
+                    senhaTemporaria: $senha,
+                    reenviando: false,
+                ));
+                $preRegisto->forceFill(['email_confirmacao_enviado_em' => now()])->save();
+                $notaEmail = "Conta do estudante activada e credenciais enviadas para {$destinatario}.";
+            } catch (\Throwable $e) {
+                Log::warning('Falha ao enviar email de activa??o de conta do estudante.', [
+                    'estudante_id' => $estudante->id,
+                    'email' => $destinatario,
+                    'erro' => $e->getMessage(),
+                ]);
+                $notaEmail = 'Conta do estudante activada, mas falhou o envio do email (entregue as credenciais manualmente).';
+            }
+        }
+
+        return $notaEmail . " Utilizador: {$user->utilizador}. Senha tempor?ria: {$senha}.";
+    }
+
+    private function gerarSenhaTemporaria(): string
+    {
+        $letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+        $base = '';
+        for ($i = 0; $i < 4; $i++) {
+            $base .= $letras[random_int(0, strlen($letras) - 1)];
+        }
+
+        return $base . '@' . random_int(1000, 9999);
+    }
     public function cancelar(Request $request, Cobranca $cobranca): RedirectResponse
     {
         DB::transaction(function () use ($cobranca, $request) {

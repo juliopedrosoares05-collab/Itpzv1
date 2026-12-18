@@ -6,7 +6,7 @@
             @endif
         </div>
 
-        <header class="reg-header reg-header-azul">
+        <header class="reg-header">
             <div class="reg-header-inner">
                 <div class="reg-header-brand">
                     @if (config('instituto.logotipo') && file_exists(public_path(config('instituto.logotipo'))))
@@ -76,8 +76,61 @@
                                 <div><strong>Estado:</strong> Inscrito por cadastrar</div>
                                 <div style="margin-top:4px; font-size:13px;">Pode actualizar os seus dados enquanto o pedido aguarda confirmação da Secretaria.</div>
                             </div>
+                                                        <div style="margin-bottom:20px; padding:16px; border:1px solid var(--borda); border-radius:10px; background:var(--superficie);">
+                                <h2 style="margin:0 0 6px; font-size:16px; color:var(--texto);">Documentos de inscri??o</h2>
+                                <p style="margin:0 0 14px; font-size:13px; color:var(--texto-suave); line-height:1.5;">Envie os documentos obrigat?rios (PDF, JPG ou PNG, m?x. 5 MB). A Secretaria ir? validar cada documento.</p>
 
-                            <div style="margin-bottom:16px; padding:12px 14px; border:1px solid var(--borda); border-radius:10px; background:var(--superficie-alt); font-size:14px; color:var(--texto-suave);">
+                                @if($errors->has('tipo') || $errors->has('documento'))
+                                    <div class="alert alert-danger" role="alert" style="margin-bottom:12px;">
+                                        {{ $errors->first('tipo') ?: $errors->first('documento') }}
+                                    </div>
+                                @endif
+
+                                <div style="display:grid; gap:10px;">
+                                    @foreach(($checklistDocumentos ?? $preRegisto->checklistDocumentos()) as $item)
+                                        @php $doc = $item['documento']; @endphp
+                                        <div style="padding:12px; border:1px solid var(--borda); border-radius:8px; background:var(--superficie-alt);">
+                                            <div style="display:flex; justify-content:space-between; gap:10px; align-items:flex-start; flex-wrap:wrap;">
+                                                <div style="min-width:220px;">
+                                                    <div style="font-size:14px; font-weight:600; color:var(--texto);">{{ $item['label'] }}</div>
+                                                    <div style="margin-top:4px; font-size:12px; color:var(--texto-suave);">
+                                                        @if(! $doc)
+                                                            <span>N?o enviado</span>
+                                                        @else
+                                                            <a href="{{ route('pre-registo.documentos.download', $doc) }}" style="color:var(--marca);">{{ $doc->nome_original }}</a>
+                                                            <span> ? {{ $doc->created_at?->format('d/m/Y H:i') }}</span>
+                                                        @endif
+                                                    </div>
+                                                    @if($doc?->observacao)
+                                                        <div style="margin-top:4px; font-size:12px; color:var(--texto-suave);">Observa??o: {{ $doc->observacao }}</div>
+                                                    @endif
+                                                </div>
+                                                <div>
+                                                    @if(! $doc)
+                                                        <span class="badge" style="background:var(--superficie); color:var(--texto-suave); border:1px solid var(--borda);">Em falta</span>
+                                                    @elseif($doc->estado === 'aprovado')
+                                                        <span class="badge badge-success">Aprovado</span>
+                                                    @elseif($doc->estado === 'rejeitado')
+                                                        <span class="badge badge-danger">Rejeitado</span>
+                                                    @else
+                                                        <span class="badge badge-warning">Pendente</span>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                            <form method="POST" action="{{ route('pre-registo.documentos.upload') }}" enctype="multipart/form-data" style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
+                                                @csrf
+                                                <input type="hidden" name="tipo" value="{{ $item['tipo'] }}">
+                                                <div style="flex:1; min-width:220px;">
+                                                    <label class="form-label" for="doc_{{ $item['tipo'] }}" style="font-size:12px;">{{ $doc ? 'Substituir ficheiro' : 'Carregar ficheiro' }}</label>
+                                                    <input class="form-input" id="doc_{{ $item['tipo'] }}" name="documento" type="file" accept=".pdf,.jpg,.jpeg,.png">
+                                                </div>
+                                                <button type="submit" class="btn btn-secondary">{{ $doc ? 'Substituir' : 'Enviar' }}</button>
+                                            </form>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+<div style="margin-bottom:16px; padding:12px 14px; border:1px solid var(--borda); border-radius:10px; background:var(--superficie-alt); font-size:14px; color:var(--texto-suave);">
                                 Utilizador: <strong style="color:var(--texto);">{{ $preRegisto->utilizador_consulta }}</strong>
                                 <span style="margin:0 8px;">|</span>
                                 Protocolo: <strong style="color:var(--texto);">{{ $preRegisto->codigo_protocolo }}</strong>

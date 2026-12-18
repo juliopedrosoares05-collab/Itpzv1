@@ -94,7 +94,11 @@ class TurmaController extends Controller
         $dados = $request->validate([
             'ano_lectivo_id' => ['required', 'integer', Rule::exists('anos_lectivos', 'id')],
             'curso_id' => ['required', 'integer', Rule::exists('cursos', 'id')],
-            'nivel_academico_id' => ['required', 'integer', Rule::exists('niveis_academicos', 'id')],
+            'nivel_academico_id' => [
+                'required',
+                'integer',
+                Rule::exists('niveis_academicos', 'id')->where('curso_id', $request->input('curso_id')),
+            ],
             'codigo' => ['required', 'string', 'max:40', Rule::unique('turmas', 'codigo')->where('ano_lectivo_id', $request->input('ano_lectivo_id'))->ignore($turma?->id)],
             'nome' => ['required', 'string', 'max:120'],
             'turno' => ['nullable', 'string', 'max:40'],
@@ -104,6 +108,7 @@ class TurmaController extends Controller
             'ano_lectivo_id.required' => 'Seleccione o ano lectivo.',
             'curso_id.required' => 'Seleccione o curso.',
             'nivel_academico_id.required' => 'Seleccione o nível/classe.',
+            'nivel_academico_id.exists' => 'O nível deve pertencer ao curso seleccionado.',
             'codigo.required' => 'Indique o código da turma.',
             'codigo.unique' => 'Este código de turma já existe neste ano lectivo.',
             'nome.required' => 'Indique o nome da turma.',
@@ -112,7 +117,7 @@ class TurmaController extends Controller
         $nivel = NivelAcademico::query()->find($dados['nivel_academico_id']);
         if (! $nivel || (int) $nivel->curso_id !== (int) $dados['curso_id']) {
             throw \Illuminate\Validation\ValidationException::withMessages([
-                'nivel_academico_id' => 'O nível seleccionado não pertence ao curso indicado.',
+                'nivel_academico_id' => 'O nível deve pertencer ao curso seleccionado.',
             ]);
         }
 

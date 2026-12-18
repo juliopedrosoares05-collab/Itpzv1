@@ -6,7 +6,7 @@
             @endif
         </div>
 
-        <header class="reg-header reg-header-azul">
+        <header class="reg-header">
             <div class="reg-header-inner">
                 <div class="reg-header-brand">
                     @if (config('instituto.logotipo') && file_exists(public_path(config('instituto.logotipo'))))

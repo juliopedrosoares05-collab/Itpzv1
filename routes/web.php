@@ -11,6 +11,7 @@ use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PainelController;
 use App\Http\Controllers\Estudantes\EstudanteController;
+use App\Http\Controllers\Inscricoes\JanelaInscricaoController;
 use App\Http\Controllers\Academico\AnoLectivoController;
 use App\Http\Controllers\Academico\AtribuicaoDocenteController;
 use App\Http\Controllers\Academico\CursoController;
@@ -68,6 +69,12 @@ Route::middleware('guest')->group(function () {
     Route::post('/consulta-pre-registo/sair', [AutoRegistoEstudanteController::class, 'sairConsulta'])
         ->middleware('throttle:10,1')
         ->name('pre-registo.sair');
+    Route::post('/consulta-pre-registo/documentos', [AutoRegistoEstudanteController::class, 'documentoUpload'])
+        ->middleware('throttle:10,1')
+        ->name('pre-registo.documentos.upload');
+    Route::get('/consulta-pre-registo/documentos/{documento}', [AutoRegistoEstudanteController::class, 'documentoDownloadConsulta'])
+        ->middleware('throttle:20,1')
+        ->name('pre-registo.documentos.download');
 });
 
 Route::middleware('auth')->group(function () {
@@ -90,11 +97,13 @@ Route::middleware('auth')->group(function () {
                 Route::middleware('perfil:administrador,secretaria,direcao')->group(function () {
                     Route::get('/', [PreRegistoController::class, 'index'])->name('index');
                     Route::get('/{preRegisto}', [PreRegistoController::class, 'show'])->whereNumber('preRegisto')->name('show');
+                    Route::get('/{preRegisto}/documentos/{documento}', [PreRegistoController::class, 'documentoDownload'])->whereNumber(['preRegisto', 'documento'])->name('documentos.download');
                 });
 
                 Route::middleware('perfil:administrador,secretaria')->group(function () {
                     Route::post('/{preRegisto}/confirmar', [PreRegistoController::class, 'confirmar'])->whereNumber('preRegisto')->name('confirmar');
                     Route::post('/{preRegisto}/reenviar-email', [PreRegistoController::class, 'reenviarEmail'])->whereNumber('preRegisto')->name('reenviar-email');
+                    Route::patch('/{preRegisto}/documentos/{documento}', [PreRegistoController::class, 'documentoValidar'])->whereNumber(['preRegisto', 'documento'])->name('documentos.validar');
                 });
             });
 
@@ -231,14 +240,32 @@ Route::middleware('auth')->group(function () {
             });
 
             Route::prefix('portal')->name('portal.')->middleware('perfil:aluno')->group(function () {
-                Route::get('/minhas-matriculas', [MinhaAreaController::class, 'matriculas'])->name('minhas-matriculas');
                 Route::get('/minhas-notas', [MinhaAreaController::class, 'notas'])->name('minhas-notas');
-                Route::get('/minhas-cobrancas', [MinhaAreaController::class, 'cobrancas'])->name('minhas-cobrancas');
-                Route::post('/minhas-cobrancas/gerar', [MinhaAreaController::class, 'gerarCobranca'])->name('minhas-cobrancas.gerar');
+                Route::get('/mensalidades', [MinhaAreaController::class, 'mensalidades'])->name('mensalidades');
+                Route::post('/mensalidades/gerar', [MinhaAreaController::class, 'gerarMensalidade'])->name('mensalidades.gerar');
+                Route::post('/mensalidades/gerar-ano', [MinhaAreaController::class, 'gerarMensalidadesAno'])->name('mensalidades.gerar-ano');
+                Route::get('/emolumentos', [MinhaAreaController::class, 'emolumentos'])->name('emolumentos');
+                Route::post('/emolumentos/gerar', [MinhaAreaController::class, 'gerarEmolumento'])->name('emolumentos.gerar');
+                Route::get('/cobrancas/recibos/{recibo}/descarregar', [MinhaAreaController::class, 'descarregarRecibo'])->whereNumber('recibo')->name('cobrancas.recibo');
+                // compatibilidade
+                Route::get('/minhas-cobrancas', [MinhaAreaController::class, 'mensalidades'])->name('minhas-cobrancas');
+                Route::post('/minhas-cobrancas/gerar', [MinhaAreaController::class, 'gerarMensalidade'])->name('minhas-cobrancas.gerar');
                 Route::get('/minhas-cobrancas/recibos/{recibo}/descarregar', [MinhaAreaController::class, 'descarregarRecibo'])->whereNumber('recibo')->name('minhas-cobrancas.recibo');
+                Route::get('/situacao-financeira', [MinhaAreaController::class, 'situacaoFinanceira'])->name('situacao-financeira');
+                Route::get('/meus-dados', [MinhaAreaController::class, 'meusDados'])->name('meus-dados');
+                Route::get('/em-breve/{pagina?}', [MinhaAreaController::class, 'emBreve'])->name('em-breve');
             });
 
             Route::prefix('inscricoes')->group(function () {
+                Route::middleware('perfil:administrador,secretaria')->group(function () {
+                    Route::get('/janelas', [JanelaInscricaoController::class, 'index'])->name('janelas-inscricao.index');
+                    Route::get('/janelas/criar', [JanelaInscricaoController::class, 'create'])->name('janelas-inscricao.create');
+                    Route::post('/janelas', [JanelaInscricaoController::class, 'store'])->name('janelas-inscricao.store');
+                    Route::get('/janelas/{janela}/editar', [JanelaInscricaoController::class, 'edit'])->whereNumber('janela')->name('janelas-inscricao.edit');
+                    Route::put('/janelas/{janela}', [JanelaInscricaoController::class, 'update'])->whereNumber('janela')->name('janelas-inscricao.update');
+                    Route::patch('/janelas/{janela}/estado', [JanelaInscricaoController::class, 'toggleEstado'])->whereNumber('janela')->name('janelas-inscricao.estado');
+                });
+
                 Route::middleware('perfil:administrador,secretaria,direcao')->group(function () {
                     Route::get('/matriculas', [MatriculaController::class, 'index'])->name('matriculas.index');
                 });
@@ -293,3 +320,5 @@ Route::middleware('auth')->group(function () {
         });
     });
 });
+
+

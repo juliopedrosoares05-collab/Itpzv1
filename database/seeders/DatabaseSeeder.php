@@ -53,5 +53,8 @@ class DatabaseSeeder extends Seeder
         foreach (['Mocuba'] as $nome) {
             \App\Models\Centro::query()->updateOrCreate(['nome' => $nome], ['nome' => $nome, 'activo' => true]);
         }
+
+        $this->call(TiposEmolumentoPadraoSeeder::class);
+        $this->call(NiveisAcademicosPadraoSeeder::class);
     }
 }

@@ -189,7 +189,7 @@ class PainelTest extends TestCase
             ->assertOk()
             ->assertSee('01.0001.2026')
             ->assertSee('MAT-2026-000001')
-            ->assertSee('Minhas cobranças')
+            ->assertSee('Situação Financeira')
             ->assertDontSee('02.0001.2026');
 
         $this->assertStringNotContainsString('Pré-registos pendentes', $resposta->getContent());

@@ -47,6 +47,7 @@
   /* Azul (formulários públicos / destaques suaves) */
   --azul: #2F5F8F;
   --azul-suave: #EDF4FA;
+  --verde-suave: #EAF4EC;
 
   /* Derivados / compatibilidade */
   --azul-900: #1B4D2A;
@@ -526,36 +527,37 @@ nav[role="navigation"] a, nav[role="navigation"] span { font-size:14px; }
 .focus\:ring-emerald-100:focus{box-shadow:0 0 0 3px rgba(184,82,8,0.15)!important;}
 
 
-/* Painel do estudante - azul suave */
+/* Painel do estudante - verde suave */
 body[data-perfil="aluno"] {
-  background-color: var(--azul-suave);
+  background-color: var(--verde-suave);
 }
 body[data-perfil="aluno"] .app-main,
 body[data-perfil="aluno"] .app-content {
-  background-color: var(--azul-suave);
+  background-color: var(--verde-suave);
 }
 
 
-/* Painel do estudante - menu azul suave */
+/* Painel do estudante - menu verde */
 body[data-perfil="aluno"] .app-sidebar {
-  background: #6F93B8;
-  color: #FFFFFF;
+  background: var(--menu-bg);
+  color: var(--menu-texto);
 }
 body[data-perfil="aluno"] .app-menu-item:hover {
-  background: rgba(255,255,255,0.16);
+  background: var(--menu-hover);
+  color: var(--menu-texto);
 }
 body[data-perfil="aluno"] .app-menu-item.is-active {
-  background: #8FB0D1;
-  color: #FFFFFF;
-  border-left-color: #FFFFFF;
+  background: var(--menu-ativo-bg);
+  color: var(--menu-ativo-texto);
+  border-left-color: var(--menu-ativo-bg);
 }
 body[data-perfil="aluno"] .app-menu-label,
 body[data-perfil="aluno"] .app-menu-badge,
 body[data-perfil="aluno"] .app-theme-label {
-  color: rgba(255,255,255,0.82);
+  color: var(--menu-texto-suave);
 }
 body[data-perfil="aluno"] .app-sidebar-footer {
-  border-top-color: rgba(255,255,255,0.22);
+  border-top-color: rgba(255,255,255,0.18);
 }
 
 
@@ -765,7 +767,7 @@ body.login-page:has(.registo-estudante-page) {
 .reg-page { min-height:100vh; background: var(--azul-suave); position:relative; overflow-x:hidden; }
 .reg-page-watermark { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
 .reg-page-watermark img { position:absolute; left:50%; top:46%; transform:translate(-50%,-50%); width:min(62vw, 460px); height:min(62vw, 460px); object-fit:contain; opacity:0.04; filter:grayscale(100%); }
-.reg-header { background: var(--azul); color: var(--marca-texto); position:relative; z-index:1; }
+.reg-header { background: var(--verde); color: var(--marca-texto); position:relative; z-index:1; }
 .reg-header-inner { max-width:1100px; margin:0 auto; padding:14px 20px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
 .reg-header-brand { display:flex; align-items:center; gap:12px; min-width:0; }
 .reg-header-logo { width:40px; height:40px; object-fit:contain; background:var(--superficie); border-radius:8px; padding:3px; }

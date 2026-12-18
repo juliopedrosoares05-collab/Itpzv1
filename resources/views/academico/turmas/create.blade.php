@@ -35,7 +35,7 @@
                         <select class="form-input" id="nivel_academico_id" name="nivel_academico_id" required>
                             <option value="">Seleccionar...</option>
                             @foreach($niveis as $nivel)
-                                <option value="{{ $nivel->id }}" @selected(old('nivel_academico_id') == $nivel->id)>{{ $nivel->curso?->codigo }} — {{ $nivel->nome }}</option>
+                                <option value="{{ $nivel->id }}" data-curso-id="{{ $nivel->curso_id }}" @selected(old('nivel_academico_id') == $nivel->id)>{{ $nivel->curso?->codigo }} — {{ $nivel->nome }}</option>
                             @endforeach
                         </select>
                         @error('nivel_academico_id')<p style="margin:6px 0 0; color:var(--erro-t); font-size:13px;">{{ $message }}</p>@enderror
@@ -73,4 +73,40 @@
             </form>
         </div>
     </div>
+
+    <script>
+        (function () {
+            var curso = document.getElementById('curso_id');
+            var nivel = document.getElementById('nivel_academico_id');
+            if (!curso || !nivel) {
+                return;
+            }
+
+            function filtrarNiveis() {
+                var primeiro = '';
+
+                Array.prototype.forEach.call(nivel.options, function (opcao) {
+                    if (!opcao.value) {
+                        return;
+                    }
+
+                    var permitido = !curso.value || opcao.getAttribute('data-curso-id') === curso.value;
+                    opcao.hidden = !permitido;
+                    opcao.disabled = !permitido;
+
+                    if (permitido && !primeiro) {
+                        primeiro = opcao.value;
+                    }
+                });
+
+                var actual = nivel.options[nivel.selectedIndex];
+                if (!curso.value || !actual || actual.hidden) {
+                    nivel.value = primeiro || '';
+                }
+            }
+
+            curso.addEventListener('change', filtrarNiveis);
+            filtrarNiveis();
+        })();
+    </script>
 </x-layouts.app>
