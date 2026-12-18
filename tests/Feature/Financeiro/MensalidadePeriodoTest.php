@@ -80,13 +80,14 @@ class MensalidadePeriodoTest extends TestCase
     {
         $b = $this->criarBase();
 
-        $this->actingAs($b['userAluno'])->post(route('portal.minhas-cobrancas.gerar'), [
+        $resposta = $this->actingAs($b['userAluno'])->post(route('portal.minhas-cobrancas.gerar'), [
             'tipo_emolumento_id' => $b['tipo']->id,
             'matricula_id' => $b['matricula']->id,
             'periodo_referencia' => '2026-03',
-        ])->assertRedirect(route('portal.mensalidades'));
+        ]);
 
         $cobranca = Cobranca::query()->firstOrFail();
+        $resposta->assertRedirect(route('portal.cobrancas.ficha', $cobranca));
         $this->assertSame('2026-03', $cobranca->periodo_referencia);
         $this->assertSame(Cobranca::ESTADO_PENDENTE, $cobranca->estado);
     }
@@ -185,11 +186,12 @@ class MensalidadePeriodoTest extends TestCase
             'estado' => Cobranca::ESTADO_CANCELADA,
         ]);
 
-        $this->actingAs($b['userAluno'])->post(route('portal.minhas-cobrancas.gerar'), [
+        $resposta = $this->actingAs($b['userAluno'])->post(route('portal.minhas-cobrancas.gerar'), [
             'tipo_emolumento_id' => $b['tipo']->id,
             'matricula_id' => $b['matricula']->id,
             'periodo_referencia' => '2026-05',
-        ])->assertRedirect(route('portal.mensalidades'));
+        ]);
+        $resposta->assertRedirect(route('portal.cobrancas.ficha', Cobranca::query()->orderByDesc('id')->firstOrFail()));
 
         $this->assertSame(2, Cobranca::query()->count());
     }

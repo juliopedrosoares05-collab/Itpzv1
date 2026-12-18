@@ -246,6 +246,8 @@ Route::middleware('auth')->group(function () {
                 Route::post('/mensalidades/gerar-ano', [MinhaAreaController::class, 'gerarMensalidadesAno'])->name('mensalidades.gerar-ano');
                 Route::get('/emolumentos', [MinhaAreaController::class, 'emolumentos'])->name('emolumentos');
                 Route::post('/emolumentos/gerar', [MinhaAreaController::class, 'gerarEmolumento'])->name('emolumentos.gerar');
+                Route::get('/cobrancas/{cobranca}/ficha', [MinhaAreaController::class, 'fichaPagamento'])->whereNumber('cobranca')->name('cobrancas.ficha');
+                Route::get('/cobrancas/{cobranca}/ficha/descarregar', [MinhaAreaController::class, 'descarregarFichaPagamento'])->whereNumber('cobranca')->name('cobrancas.ficha.pdf');
                 Route::get('/cobrancas/recibos/{recibo}/descarregar', [MinhaAreaController::class, 'descarregarRecibo'])->whereNumber('recibo')->name('cobrancas.recibo');
                 // compatibilidade
                 Route::get('/minhas-cobrancas', [MinhaAreaController::class, 'mensalidades'])->name('minhas-cobrancas');

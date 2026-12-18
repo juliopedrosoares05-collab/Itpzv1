@@ -124,9 +124,10 @@
                             </p>
                         </div>
                         <div class="matriz-legenda">
-                            <span class="matriz-legenda-item"><span class="badge badge-success">Aprovado</span> &ge; 10</span>
-                            <span class="matriz-legenda-item"><span class="badge badge-danger">Reprovado</span> &lt; 10</span>
+                            <span class="matriz-legenda-item"><span class="badge badge-info">Admitido</span> &ge; 10</span>
+                            <span class="matriz-legenda-item"><span class="badge badge-danger">Excluído</span> &lt; 10</span>
                             <span class="matriz-legenda-item"><span class="badge badge-neutral">Pendente</span> sem notas</span>
+                            <span class="matriz-legenda-item">Exame: recuperação quando a média &lt; 10</span>
                         </div>
                     </div>
                     <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($podeEditar): ?>
@@ -137,20 +138,15 @@
                 <div class="card-body card-body--tabela">
                     <table class="tabela tabela-matriz">
                         <thead>
-                            <tr class="matriz-grupos">
-                                <th class="col-disciplina" rowspan="2">Disciplina</th>
-                                <th class="col-grupo col-grupo--testes" colspan="3">Testes</th>
-                                <th class="col-grupo col-grupo--trabalhos" colspan="3">Trabalhos</th>
-                                <th class="col-media" rowspan="2">Média Testes</th>
-                                <th class="col-media" rowspan="2">Média Trabalhos</th>
-                                <th class="col-final" rowspan="2">Classificação Final</th>
-                                <th class="col-estado" rowspan="2">Estado</th>
-                                <th class="col-acoes" rowspan="2">Acções</th>
-                            </tr>
-                            <tr class="matriz-slots">
+                            <tr>
+                                <th class="col-disciplina">Disciplina</th>
                                 <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::openLoop(); ?><?php endif; ?><?php $__currentLoopData = $slots; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $chave => $rotulo): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::startLoopIteration(); ?><?php endif; ?>
-                                    <th class="col-nota <?php echo e(str_starts_with($chave, 'teste') ? 'col-nota--teste' : 'col-nota--trabalho'); ?><?php echo e($chave === 'trabalho_1' ? ' col-nota--inicio' : ''); ?>"><?php echo e($rotulo); ?></th>
+                                    <th class="col-nota"><?php echo e($rotulo); ?></th>
                                 <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::endLoop(); ?><?php endif; ?><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::closeLoop(); ?><?php endif; ?>
+                                <th class="col-final">Média</th>
+                                <th class="col-media" title="Só é considerado quando a média é inferior a 10">Exame</th>
+                                <th class="col-estado">Estado</th>
+                                <th class="col-acoes">Acções</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -159,21 +155,15 @@
                                     $disciplina = $linha['disciplina'];
                                     $estado = $linha['estado'];
                                     $classeEstado = match ($estado) {
-                                        'aprovado' => 'badge-success',
-                                        'reprovado' => 'badge-danger',
+                                        'admitido' => 'badge-info',
+                                        'excluido' => 'badge-danger',
                                         default => 'badge-neutral',
                                     };
                                     $rotuloEstado = match ($estado) {
-                                        'aprovado' => 'Aprovado',
-                                        'reprovado' => 'Reprovado',
+                                        'admitido' => 'Admitido',
+                                        'excluido' => 'Excluído',
                                         default => 'Pendente',
                                     };
-                                    $mediaTestes = $linha['media_testes'] !== null
-                                        ? number_format($linha['media_testes'], 1, ',', '.')
-                                        : '—';
-                                    $mediaTrabalhos = $linha['media_trabalhos'] !== null
-                                        ? number_format($linha['media_trabalhos'], 1, ',', '.')
-                                        : '—';
                                     $classificacao = $linha['classificacao'] !== null
                                         ? number_format($linha['classificacao'], 1, ',', '.')
                                         : '—';
@@ -206,14 +196,26 @@
                                             <span class="nota-erro" data-erro></span>
                                         </td>
                                     <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::endLoop(); ?><?php endif; ?><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::closeLoop(); ?><?php endif; ?>
-                                    <td class="col-media">
-                                        <span class="media-valor" data-media-testes><?php echo e($mediaTestes); ?></span>
-                                    </td>
-                                    <td class="col-media">
-                                        <span class="media-valor" data-media-trabalhos><?php echo e($mediaTrabalhos); ?></span>
-                                    </td>
                                     <td class="col-final">
                                         <span class="final-valor" data-classificacao><?php echo e($classificacao); ?></span>
+                                    </td>
+                                    <td class="col-media">
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            max="20"
+                                            step="0.1"
+                                            inputmode="decimal"
+                                            autocomplete="off"
+                                            class="nota-input exame-input"
+                                            name="exames[<?php echo e($disciplina->id); ?>]"
+                                            data-exame
+                                            value="<?php echo e($linha['exame'] !== null ? number_format((float) $linha['exame'], 2, '.', '') : ''); ?>"
+                                            placeholder="—"
+                                            aria-label="Exame de <?php echo e($disciplina->nome); ?>"
+                                            <?php if(! $podeEditar): echo 'readonly'; endif; ?>
+                                        >
+                                        <span class="nota-erro" data-erro></span>
                                     </td>
                                     <td class="col-estado">
                                         <span class="badge <?php echo e($classeEstado); ?>" data-estado><?php echo e($rotuloEstado); ?></span>
@@ -227,7 +229,7 @@
                                 </tr>
                             <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::endLoop(); ?><?php endif; ?><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::closeLoop(); ?><?php endif; ?>
                                 <tr>
-                                    <td colspan="<?php echo e(count($slots) + 6); ?>" style="padding:18px 14px; color:var(--texto-suave); text-align:center;">
+                                    <td colspan="<?php echo e(count($slots) + 5); ?>" style="padding:18px 14px; color:var(--texto-suave); text-align:center;">
                                         Nenhuma disciplina associada a esta turma.
                                     </td>
                                 </tr>
@@ -237,7 +239,7 @@
                 </div>
 
                 <div class="card-footer">
-                    <p class="matriz-resumo">Deixe a célula em branco para remover a nota. Valores permitidos: 0 a 20.</p>
+                    <p class="matriz-resumo">Deixe a célula em branco para remover a nota. Valores permitidos: 0 a 20. O exame só é considerado quando a média de frequência é inferior a 10; exame &ge; 10 recupera a disciplina.</p>
                     <div class="matriz-acoes-botoes">
                         <a href="<?php echo e(route('avaliacoes.registos')); ?>" class="btn btn-secondary">Avaliações registadas</a>
                         <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($podeEditar): ?>

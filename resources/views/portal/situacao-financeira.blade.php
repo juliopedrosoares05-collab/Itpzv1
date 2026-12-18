@@ -33,6 +33,7 @@
                         <th style="text-align:left; padding:10px 12px;">Valor</th>
                         <th style="text-align:left; padding:10px 12px;">Vencimento</th>
                         <th style="text-align:left; padding:10px 12px;">Situação</th>
+                        <th style="text-align:left; padding:10px 12px;">Ficha</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -53,10 +54,13 @@
                                     <span class="badge badge-warning">Pendente</span>
                                 @endif
                             </td>
+                            <td style="padding:10px 12px;">
+                                <a href="{{ route('portal.cobrancas.ficha', $c) }}" class="btn btn-secondary btn-sm">Ficha</a>
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" style="padding:16px 12px; color:var(--texto-suave);">Não tem dívidas pendentes.</td>
+                            <td colspan="7" style="padding:16px 12px; color:var(--texto-suave);">Não tem dívidas pendentes.</td>
                         </tr>
                     @endforelse
                 </tbody>

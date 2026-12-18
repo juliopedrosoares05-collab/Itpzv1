@@ -28,6 +28,11 @@ class Avaliacao extends Model implements Auditable
         'trabalho_3' => 'Trabalho 3',
     ];
 
+    /**
+     * Avaliação de recuperação: só é considerada quando a média de frequência é inferior a 10.
+     */
+    public const EXAME = 'Exame';
+
     protected $table = 'avaliacoes';
 
     protected $fillable = [

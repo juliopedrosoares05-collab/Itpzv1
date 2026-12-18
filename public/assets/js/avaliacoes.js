@@ -65,14 +65,14 @@
       return;
     }
 
-    elemento.classList.remove('badge-success', 'badge-danger', 'badge-neutral');
+    elemento.classList.remove('badge-info', 'badge-danger', 'badge-neutral');
     elemento.classList.add('badge');
 
-    if (estado === 'aprovado') {
-      elemento.textContent = 'Aprovado';
-      elemento.classList.add('badge-success');
-    } else if (estado === 'reprovado') {
-      elemento.textContent = 'Reprovado';
+    if (estado === 'admitido') {
+      elemento.textContent = 'Admitido';
+      elemento.classList.add('badge-info');
+    } else if (estado === 'excluido') {
+      elemento.textContent = 'Excluído';
       elemento.classList.add('badge-danger');
     } else {
       elemento.textContent = 'Pendente';
@@ -89,6 +89,10 @@
     var valoresTrabalhos = [];
 
     linha.querySelectorAll('.nota-input').forEach(function (input) {
+      if (input.classList.contains('exame-input')) {
+        return;
+      }
+
       if (input.getAttribute('data-tipo') === 'trabalho') {
         valoresTrabalhos.push(input.value);
       } else {
@@ -100,23 +104,22 @@
     var mediaTrabalhos = calcularMedia(valoresTrabalhos);
     var classificacao = calcularClassificacao(mediaTestes, mediaTrabalhos);
 
-    var elMediaTestes = linha.querySelector('[data-media-testes]');
-    var elMediaTrabalhos = linha.querySelector('[data-media-trabalhos]');
     var elClassificacao = linha.querySelector('[data-classificacao]');
 
-    if (elMediaTestes) {
-      elMediaTestes.textContent = mediaTestes === null ? '—' : formatarMedia(mediaTestes);
-    }
-    if (elMediaTrabalhos) {
-      elMediaTrabalhos.textContent = mediaTrabalhos === null ? '—' : formatarMedia(mediaTrabalhos);
-    }
     if (elClassificacao) {
       elClassificacao.textContent = classificacao === null ? '—' : formatarMedia(classificacao);
     }
 
     var estado = 'pendente';
     if (classificacao !== null) {
-      estado = classificacao >= MEDIA_MINIMA ? 'aprovado' : 'reprovado';
+      if (classificacao >= MEDIA_MINIMA) {
+        estado = 'admitido';
+      } else {
+        var inputExame = linha.querySelector('.exame-input');
+        var exame = textoParaNumero(inputExame ? inputExame.value : null);
+        var recuperou = exame !== null && !Number.isNaN(exame) && exame >= MEDIA_MINIMA;
+        estado = recuperou ? 'admitido' : 'excluido';
+      }
     }
 
     aplicarEstado(linha.querySelector('[data-estado]'), estado);

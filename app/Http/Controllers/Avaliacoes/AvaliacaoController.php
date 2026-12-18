@@ -90,9 +90,10 @@ class AvaliacaoController extends Controller
         $matriz = [];
 
         if ($turma && $matricula) {
+            $nomesAvaliacoes = [...array_values(Avaliacao::SLOTS), Avaliacao::EXAME];
             $avaliacoes = Avaliacao::query()
                 ->where('turma_id', $turma->id)
-                ->whereIn('nome', array_values(Avaliacao::SLOTS))
+                ->whereIn('nome', $nomesAvaliacoes)
                 ->orderBy('id')
                 ->get()
                 ->keyBy(fn (Avaliacao $avaliacao) => $avaliacao->disciplina_id.'|'.$avaliacao->nome);
@@ -112,6 +113,10 @@ class AvaliacaoController extends Controller
                     $valores[$chave] = $nota?->valor !== null ? (string) $nota->valor : null;
                 }
 
+                $avaliacaoExame = $avaliacoes->get($disciplina->id.'|'.Avaliacao::EXAME);
+                $notaExame = $avaliacaoExame ? $notas->get($avaliacaoExame->id) : null;
+                $exame = $notaExame?->valor !== null ? (string) $notaExame->valor : null;
+
                 $mediaTestes = $this->mediaSlots($valores, ['teste_1', 'teste_2', 'teste_3']);
                 $mediaTrabalhos = $this->mediaSlots($valores, ['trabalho_1', 'trabalho_2', 'trabalho_3']);
                 $classificacao = $this->classificacaoFinal($mediaTestes, $mediaTrabalhos);
@@ -119,10 +124,11 @@ class AvaliacaoController extends Controller
                 $matriz[] = [
                     'disciplina' => $disciplina,
                     'valores' => $valores,
+                    'exame' => $exame,
                     'media_testes' => $mediaTestes,
                     'media_trabalhos' => $mediaTrabalhos,
                     'classificacao' => $classificacao,
-                    'estado' => $classificacao === null ? 'pendente' : ($classificacao >= 10 ? 'aprovado' : 'reprovado'),
+                    'estado' => $this->estadoFinal($classificacao, $exame),
                 ];
             }
         }
@@ -236,21 +242,25 @@ class AvaliacaoController extends Controller
         $user = $request->user();
 
         // Aceitar vírgula como separador decimal (PT-MZ) antes de validar.
-        $notasEntrada = $request->input('notas');
-        if (is_array($notasEntrada)) {
-            foreach ($notasEntrada as $disciplinaId => $valores) {
-                if (! is_array($valores)) {
-                    continue;
-                }
+        foreach (['notas', 'exames'] as $campo) {
+            $valoresEntrada = $request->input($campo);
+            if (! is_array($valoresEntrada)) {
+                continue;
+            }
 
-                foreach ($valores as $slot => $valor) {
-                    if (is_string($valor)) {
-                        $notasEntrada[$disciplinaId][$slot] = trim(str_replace(',', '.', $valor));
+            foreach ($valoresEntrada as $disciplinaId => $valorOuLinha) {
+                if (is_array($valorOuLinha)) {
+                    foreach ($valorOuLinha as $slot => $valor) {
+                        if (is_string($valor)) {
+                            $valoresEntrada[$disciplinaId][$slot] = trim(str_replace(',', '.', $valor));
+                        }
                     }
+                } elseif (is_string($valorOuLinha)) {
+                    $valoresEntrada[$disciplinaId] = trim(str_replace(',', '.', $valorOuLinha));
                 }
             }
 
-            $request->merge(['notas' => $notasEntrada]);
+            $request->merge([$campo => $valoresEntrada]);
         }
 
         $dados = $request->validate([
@@ -260,10 +270,15 @@ class AvaliacaoController extends Controller
             'notas' => ['nullable', 'array'],
             'notas.*' => ['array'],
             'notas.*.*' => ['nullable', 'numeric', 'min:0', 'max:20'],
+            'exames' => ['nullable', 'array'],
+            'exames.*' => ['nullable', 'numeric', 'min:0', 'max:20'],
         ], [
             'notas.*.*.numeric' => 'Introduza um valor numérico entre 0 e 20.',
             'notas.*.*.min' => 'A nota deve estar entre 0 e 20.',
             'notas.*.*.max' => 'A nota deve estar entre 0 e 20.',
+            'exames.*.numeric' => 'Introduza um valor numérico entre 0 e 20.',
+            'exames.*.min' => 'A nota deve estar entre 0 e 20.',
+            'exames.*.max' => 'A nota deve estar entre 0 e 20.',
         ]);
 
         $turma = Turma::query()->findOrFail((int) $dados['turma_id']);
@@ -282,8 +297,9 @@ class AvaliacaoController extends Controller
 
         $disciplinasValidas = $this->disciplinasDaTurma($turma, $user)->pluck('id')->all();
         $linhas = $dados['notas'] ?? [];
+        $exames = $dados['exames'] ?? [];
 
-        DB::transaction(function () use ($linhas, $turma, $matricula, $user, $disciplinasValidas) {
+        DB::transaction(function () use ($linhas, $exames, $turma, $matricula, $user, $disciplinasValidas) {
             foreach ($linhas as $disciplinaId => $valores) {
                 $disciplinaId = (int) $disciplinaId;
 
@@ -335,6 +351,52 @@ class AvaliacaoController extends Controller
                         ]
                     );
                 }
+            }
+
+            foreach ($exames as $disciplinaId => $valor) {
+                $disciplinaId = (int) $disciplinaId;
+
+                if (! in_array($disciplinaId, $disciplinasValidas, true)) {
+                    continue;
+                }
+
+                $this->garantirAcessoTurmaDisciplina($user, $turma->id, $disciplinaId);
+                $notaExame = $this->notaExame($turma->id, $disciplinaId, $matricula->id);
+
+                if ($valor === null || $valor === '') {
+                    $notaExame?->delete();
+
+                    continue;
+                }
+
+                // Quem já tem média de frequência >= 10 não faz exame.
+                $mediaFrequencia = $this->mediaFrequencia($turma->id, $disciplinaId, $matricula->id);
+                if ($mediaFrequencia !== null && $mediaFrequencia >= 10) {
+                    $notaExame?->delete();
+
+                    continue;
+                }
+
+                $avaliacao = Avaliacao::query()->firstOrCreate(
+                    [
+                        'turma_id' => $turma->id,
+                        'disciplina_id' => $disciplinaId,
+                        'nome' => Avaliacao::EXAME,
+                    ],
+                    [
+                        'periodo_academico_id' => null,
+                        'peso' => '1.00',
+                        'activo' => true,
+                    ]
+                );
+
+                Nota::query()->updateOrCreate(
+                    ['avaliacao_id' => $avaliacao->id, 'matricula_id' => $matricula->id],
+                    [
+                        'valor' => number_format((float) $valor, 2, '.', ''),
+                        'lancado_por' => $user->id,
+                    ]
+                );
             }
         });
 
@@ -466,6 +528,65 @@ class AvaliacaoController extends Controller
         }
 
         return ($mediaTestes + $mediaTrabalhos) / 2;
+    }
+
+    private function notaExame(int $turmaId, int $disciplinaId, int $matriculaId): ?Nota
+    {
+        return Nota::query()
+            ->where('matricula_id', $matriculaId)
+            ->whereHas('avaliacao', function ($query) use ($turmaId, $disciplinaId): void {
+                $query->where('turma_id', $turmaId)
+                    ->where('disciplina_id', $disciplinaId)
+                    ->where('nome', Avaliacao::EXAME);
+            })
+            ->first();
+    }
+
+    private function mediaFrequencia(int $turmaId, int $disciplinaId, int $matriculaId): ?float
+    {
+        $notas = Nota::query()
+            ->with('avaliacao')
+            ->where('matricula_id', $matriculaId)
+            ->whereHas('avaliacao', function ($query) use ($turmaId, $disciplinaId): void {
+                $query->where('turma_id', $turmaId)
+                    ->where('disciplina_id', $disciplinaId)
+                    ->whereIn('nome', array_values(Avaliacao::SLOTS));
+            })
+            ->get();
+
+        $valores = [];
+        foreach ($notas as $nota) {
+            $chave = array_search($nota->avaliacao?->nome, Avaliacao::SLOTS, true);
+            if ($chave !== false && $nota->valor !== null) {
+                $valores[$chave] = (string) $nota->valor;
+            }
+        }
+
+        return $this->classificacaoFinal(
+            $this->mediaSlots($valores, ['teste_1', 'teste_2', 'teste_3']),
+            $this->mediaSlots($valores, ['trabalho_1', 'trabalho_2', 'trabalho_3'])
+        );
+    }
+
+    /**
+     * Estado final: quem tem média >= 10 está admitido sem exame; quem tem média < 10
+     * pode recuperar com nota de exame >= 10.
+     */
+    private function estadoFinal(?float $classificacao, ?string $exame): string
+    {
+        if ($classificacao === null) {
+            return 'pendente';
+        }
+
+        if ($classificacao >= 10) {
+            return 'admitido';
+        }
+
+        if ($exame !== null && (float) $exame >= 10) {
+            return 'admitido';
+        }
+
+        return 'excluido';
     }
 
     private function validarAvaliacao(Request $request): array

@@ -86,6 +86,7 @@
                         <th style="text-align:left; padding:10px 12px;">Vencimento</th>
                         <th style="text-align:left; padding:10px 12px;">Estado</th>
                         <th style="text-align:left; padding:10px 12px;">Recibo</th>
+                        <th style="text-align:left; padding:10px 12px;">Ficha</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -112,10 +113,13 @@
                                     <span style="color:var(--texto-suave);">-</span>
                                 @endif
                             </td>
+                            <td style="padding:10px 12px;">
+                                <a href="{{ route('portal.cobrancas.ficha', $c) }}" class="btn btn-secondary btn-sm">Ficha</a>
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" style="padding:16px 12px; color:var(--texto-suave);">{{ $vazio }}</td>
+                            <td colspan="8" style="padding:16px 12px; color:var(--texto-suave);">{{ $vazio }}</td>
                         </tr>
                     @endforelse
                 </tbody>

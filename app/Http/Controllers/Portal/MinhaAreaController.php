@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Portal;
 
+use App\Financeiro\FichaPagamento;
 use App\Financeiro\ReferenciaCobrancaGerador;
 use App\Http\Controllers\Controller;
 use App\Models\Cobranca;
@@ -71,6 +72,7 @@ class MinhaAreaController extends Controller
                     'nome' => $disciplina->nome,
                     'nivel' => $matricula?->nivel?->nome ?? '-',
                     'notas' => array_fill_keys(array_keys($slots), null),
+                    'exame' => null,
                 ];
             }
 
@@ -80,7 +82,9 @@ class MinhaAreaController extends Controller
                 $slotKey = array_search(mb_strtolower($nomeAvaliacao), array_map('mb_strtolower', $slots), true);
             }
 
-            if ($slotKey !== false) {
+            if ($nomeAvaliacao === \App\Models\Avaliacao::EXAME) {
+                $grupos[$chave]['disciplinas'][$disciplinaId]['exame'] = $nota->valor;
+            } elseif ($slotKey !== false) {
                 $grupos[$chave]['disciplinas'][$disciplinaId]['notas'][$slotKey] = $nota->valor;
             }
         }
@@ -91,7 +95,7 @@ class MinhaAreaController extends Controller
                 $mediaTrabalhos = $this->mediaSlots($disc['notas'], ['trabalho_1', 'trabalho_2', 'trabalho_3']);
                 $mediaFinal = $this->mediaFinal($mediaTestes, $mediaTrabalhos);
                 $disc['media'] = $mediaFinal;
-                $disc['classificacao'] = $this->classificacaoLabel($mediaFinal);
+                $disc['classificacao'] = $this->classificacaoLabel($mediaFinal, $disc['exame']);
             }
             unset($disc);
             uasort($grupo['disciplinas'], fn ($a, $b) => strcmp($a['nome'], $b['nome']));
@@ -137,13 +141,21 @@ class MinhaAreaController extends Controller
         return ($mediaTestes + $mediaTrabalhos) / 2;
     }
 
-    private function classificacaoLabel(?float $media): string
+    private function classificacaoLabel(?float $media, mixed $exame = null): string
     {
         if ($media === null) {
             return '-';
         }
 
-        return $media >= 10 ? 'Aprovado' : 'Reprovado';
+        if ($media >= 10) {
+            return 'Admitido';
+        }
+
+        if ($exame !== null && $exame !== '' && (float) $exame >= 10) {
+            return 'Admitido';
+        }
+
+        return 'Excluído';
     }
 
     public function mensalidades(Request $request): View|RedirectResponse
@@ -371,9 +383,8 @@ class MinhaAreaController extends Controller
             ]);
         });
 
-        $rota = $modo === 'mensalidades' ? 'portal.mensalidades' : 'portal.emolumentos';
-
-        return redirect()->route($rota)->with('status', "Referência gerada: {$cobranca->referencia} ({$cobranca->valorFormatado()}).");
+        return redirect()->route('portal.cobrancas.ficha', $cobranca)
+            ->with('status', "Referência gerada: {$cobranca->referencia} ({$cobranca->valorFormatado()}).");
     }
 
     private function aplicarFiltroModoTipo($query, string $modo)
@@ -419,6 +430,48 @@ class MinhaAreaController extends Controller
             'mostrarPeriodo' => false,
             'vazio' => 'Ainda não tem emolumentos gerados.',
         ];
+    }
+
+    public function fichaPagamento(Request $request, FichaPagamento $fichaPagamento, int $cobranca): View|RedirectResponse
+    {
+        $estudante = $this->estudanteDoUtilizador($request);
+        if (! $estudante) {
+            return redirect()->route('painel')->withErrors(['portal' => 'A sua conta não está associada a um registo de estudante. Contacte a Secretaria.']);
+        }
+
+        $cobranca = $this->cobrancaDoEstudante($estudante->id, $cobranca);
+        $cobranca->load(['estudante.curso', 'tipoEmolumento']);
+
+        return view('portal.ficha-pagamento', [
+            'cobranca' => $cobranca,
+            'pag' => $fichaPagamento->paraCobranca($cobranca),
+        ]);
+    }
+
+    public function descarregarFichaPagamento(Request $request, FichaPagamento $fichaPagamento, int $cobranca): Response|RedirectResponse
+    {
+        $estudante = $this->estudanteDoUtilizador($request);
+        if (! $estudante) {
+            return redirect()->route('painel')->withErrors(['portal' => 'A sua conta não está associada a um registo de estudante. Contacte a Secretaria.']);
+        }
+
+        $cobranca = $this->cobrancaDoEstudante($estudante->id, $cobranca);
+        $cobranca->load(['estudante.curso', 'tipoEmolumento']);
+
+        $pdf = Pdf::loadView('portal.ficha-pagamento-pdf', [
+            'cobranca' => $cobranca,
+            'pag' => $fichaPagamento->paraCobranca($cobranca),
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->download('ficha-pagamento-' . preg_replace('/[^A-Za-z0-9\-]/', '_', $cobranca->referencia) . '.pdf');
+    }
+
+    private function cobrancaDoEstudante(int $estudanteId, int $cobrancaId): Cobranca
+    {
+        return Cobranca::query()
+            ->where('id', $cobrancaId)
+            ->where('estudante_id', $estudanteId)
+            ->firstOrFail();
     }
 
     public function descarregarRecibo(Request $request, Recibo $recibo): Response|RedirectResponse

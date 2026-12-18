@@ -920,7 +920,11 @@ select.form-input { padding-right: 36px; }
 .table-wrap--matriz { border: none; border-radius: 0; box-shadow: none; }
 .tabela-matriz { min-width: 1180px; }
 .tabela-matriz th, .tabela-matriz td { text-align: center; }
-.tabela-matriz thead th { white-space: normal; line-height: 1.25; }
+.tabela-matriz thead th {
+  white-space: normal; line-height: 1.25;
+  background: var(--verde-suave); color: var(--verde);
+  border-bottom: 1px solid var(--borda);
+}
 
 /* Coluna da disciplina fixa à esquerda. */
 .tabela-matriz th.col-disciplina,
@@ -929,24 +933,13 @@ select.form-input { padding-right: 36px; }
   min-width: 230px; box-shadow: 1px 0 0 var(--borda);
 }
 .tabela-matriz thead th.col-disciplina {
-  z-index: 3; background: var(--tabela-cab-fundo); color: var(--tabela-cab-texto);
+  z-index: 3; background: var(--verde-suave); color: var(--verde);
 }
-.tabela-matriz tbody td.col-disciplina { background: var(--superficie); }
-.tabela-matriz tbody tr:nth-child(even) td.col-disciplina {
-  background: var(--superficie);
-  background-image: linear-gradient(var(--linha-alt), var(--linha-alt));
-}
-.tabela-matriz tbody tr:hover td.col-disciplina {
-  background: var(--superficie);
-  background-image: linear-gradient(rgba(27,77,42,.07), rgba(27,77,42,.07));
-}
+.tabela-matriz tbody td.col-disciplina { background: var(--verde-suave); }
 
-/* Cabeçalhos agrupados Testes / Trabalhos. */
-.tabela-matriz thead tr.matriz-grupos th.col-grupo { text-align: center; letter-spacing: .05em; }
-.tabela-matriz thead th.col-grupo--testes { border-left: 2px solid rgba(255,255,255,.30); }
-.tabela-matriz thead th.col-grupo--trabalhos { border-left: 2px solid rgba(255,255,255,.30); }
-.tabela-matriz thead tr.matriz-slots th.col-nota--inicio { border-left: 2px solid rgba(255,255,255,.30); }
-.tabela-matriz thead tr.matriz-slots th { background: var(--tabela-cab-fundo); color: var(--tabela-cab-texto); }
+/* Matriz em verde claro: todas as células com o mesmo fundo. */
+.tabela-matriz tbody td { background: var(--verde-suave); }
+.tabela-matriz tbody tr:hover td { background: var(--info-f); }
 
 /* Larguras das colunas. */
 .tabela-matriz .col-disciplina { min-width: 230px; }
@@ -957,7 +950,6 @@ select.form-input { padding-right: 36px; }
 .tabela-matriz .col-acoes { width: 112px; }
 .tabela-matriz td.col-nota { padding: 8px 6px; }
 .tabela-matriz td.col-acoes { padding: 8px 10px; }
-.tabela-matriz tbody tr:hover { background: #F3F1EC; }
 
 .matriz-disciplina { display: block; font-weight: 700; color: var(--texto); }
 .matriz-disciplina-codigo {

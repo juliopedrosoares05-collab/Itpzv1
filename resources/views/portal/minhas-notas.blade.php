@@ -19,6 +19,7 @@
                             <th style="text-align:center; padding:10px 12px; white-space:nowrap;">Trab 2</th>
                             <th style="text-align:center; padding:10px 12px; white-space:nowrap;">Trab 3</th>
                             <th style="text-align:center; padding:10px 12px; white-space:nowrap;">Média</th>
+                            <th style="text-align:center; padding:10px 12px; white-space:nowrap;">Exame</th>
                             <th style="text-align:left; padding:10px 12px;">Classificação</th>
                         </tr>
                     </thead>
@@ -40,11 +41,16 @@
                                         {{ fmod((float) $disciplina['media'], 1.0) == 0.0 ? number_format((float) $disciplina['media'], 0, ',', '.') : rtrim(rtrim(number_format((float) $disciplina['media'], 2, ',', '.'), '0'), ',') }}
                                     @endif
                                 </td>
+                                <td style="padding:10px 12px; text-align:center;">
+                                    @if($disciplina['media'] !== null && $disciplina['media'] < 10 && $disciplina['exame'] !== null)
+                                        {{ fmod((float) $disciplina['exame'], 1.0) == 0.0 ? number_format((float) $disciplina['exame'], 0, ',', '.') : rtrim(rtrim(number_format((float) $disciplina['exame'], 2, ',', '.'), '0'), ',') }}
+                                    @endif
+                                </td>
                                 <td style="padding:10px 12px;">
-                                    @if($disciplina['classificacao'] === 'Aprovado')
-                                        <span class="badge badge-success">Aprovado</span>
-                                    @elseif($disciplina['classificacao'] === 'Reprovado')
-                                        <span class="badge badge-danger">Reprovado</span>
+                                    @if($disciplina['classificacao'] === 'Admitido')
+                                        <span class="badge badge-info">Admitido</span>
+                                    @elseif($disciplina['classificacao'] === 'Excluído')
+                                        <span class="badge badge-danger">Excluído</span>
                                     @else
                                         <span style="color:var(--texto-suave);">-</span>
                                     @endif

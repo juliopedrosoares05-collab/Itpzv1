@@ -153,6 +153,7 @@ unset($__errorArgs, $__bag); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendB
                         <th style="text-align:left; padding:10px 12px;">Vencimento</th>
                         <th style="text-align:left; padding:10px 12px;">Estado</th>
                         <th style="text-align:left; padding:10px 12px;">Recibo</th>
+                        <th style="text-align:left; padding:10px 12px;">Ficha</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -179,10 +180,13 @@ unset($__errorArgs, $__bag); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendB
                                     <span style="color:var(--texto-suave);">-</span>
                                 <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
                             </td>
+                            <td style="padding:10px 12px;">
+                                <a href="<?php echo e(route('portal.cobrancas.ficha', $c)); ?>" class="btn btn-secondary btn-sm">Ficha</a>
+                            </td>
                         </tr>
                     <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::endLoop(); ?><?php endif; ?><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::closeLoop(); ?><?php endif; ?>
                         <tr>
-                            <td colspan="7" style="padding:16px 12px; color:var(--texto-suave);"><?php echo e($vazio); ?></td>
+                            <td colspan="8" style="padding:16px 12px; color:var(--texto-suave);"><?php echo e($vazio); ?></td>
                         </tr>
                     <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
                 </tbody>

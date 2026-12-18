@@ -394,7 +394,77 @@ class AvaliacaoNotaTest extends TestCase
         $this->assertEqualsWithDelta(14.0, $linha['media_testes'], 0.001);
         $this->assertEqualsWithDelta(8.0, $linha['media_trabalhos'], 0.001);
         $this->assertEqualsWithDelta(11.0, $linha['classificacao'], 0.001);
-        $this->assertSame('aprovado', $linha['estado']);
+        $this->assertSame('admitido', $linha['estado']);
+    }
+
+    public function test_matriz_classifica_media_9_como_excluida(): void
+    {
+        $secretaria = User::factory()->create(['deve_alterar_senha' => false, 'activo' => true]);
+        $secretaria->syncRoles([User::PERFIL_SECRETARIA]);
+        $b = $this->base();
+
+        $avaliacao = Avaliacao::query()->create([
+            'turma_id' => $b['turma']->id,
+            'disciplina_id' => $b['disciplina']->id,
+            'nome' => 'Teste 1',
+            'peso' => '1.00',
+            'activo' => true,
+        ]);
+        Nota::query()->create([
+            'avaliacao_id' => $avaliacao->id,
+            'matricula_id' => $b['matricula']->id,
+            'valor' => '9.00',
+        ]);
+
+        $resp = $this->actingAs($secretaria)->get(route('avaliacoes.index', [
+            'ano_lectivo_id' => $b['ano']->id,
+            'curso_id' => $b['curso']->id,
+            'turma_id' => $b['turma']->id,
+            'estudante_id' => $b['estudante']->id,
+        ]));
+        $resp->assertOk()
+            ->assertSee('Excluído')
+            ->assertDontSee('Reprovado');
+
+        $linha = collect($resp->viewData('matriz'))
+            ->firstWhere(fn (array $item) => $item['disciplina']->id === $b['disciplina']->id);
+        $this->assertNotNull($linha);
+        $this->assertSame('excluido', $linha['estado']);
+    }
+
+    public function test_matriz_classifica_media_10_como_admitida(): void
+    {
+        $secretaria = User::factory()->create(['deve_alterar_senha' => false, 'activo' => true]);
+        $secretaria->syncRoles([User::PERFIL_SECRETARIA]);
+        $b = $this->base();
+
+        $avaliacao = Avaliacao::query()->create([
+            'turma_id' => $b['turma']->id,
+            'disciplina_id' => $b['disciplina']->id,
+            'nome' => 'Teste 1',
+            'peso' => '1.00',
+            'activo' => true,
+        ]);
+        Nota::query()->create([
+            'avaliacao_id' => $avaliacao->id,
+            'matricula_id' => $b['matricula']->id,
+            'valor' => '10.00',
+        ]);
+
+        $resp = $this->actingAs($secretaria)->get(route('avaliacoes.index', [
+            'ano_lectivo_id' => $b['ano']->id,
+            'curso_id' => $b['curso']->id,
+            'turma_id' => $b['turma']->id,
+            'estudante_id' => $b['estudante']->id,
+        ]));
+        $resp->assertOk()
+            ->assertSee('Admitido')
+            ->assertDontSee('Aprovado');
+
+        $linha = collect($resp->viewData('matriz'))
+            ->firstWhere(fn (array $item) => $item['disciplina']->id === $b['disciplina']->id);
+        $this->assertNotNull($linha);
+        $this->assertSame('admitido', $linha['estado']);
     }
 
     public function test_matriz_sem_notas_fica_pendente(): void

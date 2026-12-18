@@ -121,8 +121,8 @@ class CobrancaPortalTest extends TestCase
             'periodo_referencia' => '2026-03',
         ]);
 
-        $resp->assertRedirect(route('portal.mensalidades'));
         $cobranca = Cobranca::query()->first();
+        $resp->assertRedirect(route('portal.cobrancas.ficha', $cobranca));
         $this->assertNotNull($cobranca);
         $this->assertSame($b['estudante']->id, $cobranca->estudante_id);
         $this->assertSame(250000, $cobranca->valor_centavos);

@@ -1,5 +1,6 @@
 *.log
 .DS_Store
+/deploy/*.sql
 .env
 .env.backup
 .env.production
